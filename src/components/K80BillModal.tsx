@@ -4,7 +4,6 @@ import React, { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Order, SystemSettings } from '@/types';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
-import { exportSingleOrderShippingExcel } from '@/lib/excel';
 import { 
   Printer, 
   Download, 
@@ -13,15 +12,7 @@ import {
   Check, 
   FileText, 
   Camera, 
-  MapPin, 
-  Phone, 
-  User, 
-  Truck, 
-  Calendar,
-  Loader2,
-  Sparkles,
-  Image as ImageIcon,
-  FileSpreadsheet
+  Loader2
 } from 'lucide-react';
 
 interface K80BillModalProps {
@@ -65,7 +56,7 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
     window.print();
   };
 
-  // Chức năng Chụp ảnh màn hình & Lưu vào điện thoại
+  // Chức năng Chụp ảnh màn hình & Lưu vào điện thoại chuẩn HD không lệch text
   const handleCaptureImage = async () => {
     if (!printContentRef.current) return;
 
@@ -74,16 +65,17 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
 
       const element = printContentRef.current;
 
-      // Cuộn vùng xem trước về đỉnh để tránh html2canvas bị lệch tọa độ scroll
+      // Cuộn vùng xem trước về đỉnh để tránh html2canvas bị lệch tọa độ
       const scrollParent = element.parentElement;
       if (scrollParent) {
         scrollParent.scrollTop = 0;
       }
 
-      // Tạo canvas sắc nét, không bị lệch text hoặc cắt mất phần đầu
+      // Tạo canvas sắc nét 3x (1140px), không dính text, không cắt mất dấu tiếng Việt
       const canvas = await html2canvas(element, {
-        scale: 2.5,
+        scale: 3,
         useCORS: true,
+        allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
         scrollX: 0,
@@ -113,13 +105,12 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
           try {
             await navigator.share({
               title: `Đơn hàng ${order.orderCode} - TAYNA`,
-              text: `Phiếu xác nhận đơn hàng ${order.orderCode} của TAYNA Mãng Cầu Tây Ninh`,
+              text: `Phiếu bán hàng ${order.orderCode} - TAYNA Mãng Cầu Bà Đen`,
               files: [file],
             });
             showToast('Đã mở menu chia sẻ / lưu ảnh!');
             return;
           } catch (shareErr) {
-            // Người dùng hủy chia sẻ hoặc không hỗ trợ, fallback tải xuống bình thường
             console.log('Share dismissed or not supported', shareErr);
           }
         }
@@ -144,8 +135,6 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   };
 
   const handleShareZalo = () => {
-    const paymentAmount = order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer;
-    const transferMemo = order.orderCode.startsWith('TAYNA') ? order.orderCode : `TAYNA ${order.orderCode}`;
     const text = `🍈 TAYNA - MÃNG CẦU BÀ ĐEN TÂY NINH
 Hotline: ${settings.brandHotline} | Website: ${settings.brandWebsite}
 ----------------------------------------
@@ -165,9 +154,9 @@ ${totalPaid > 0 ? `- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}\n` :
 
 ----------------------------------------
 💳 THÔNG TIN CHUYỂN KHOẢN (MBBANK):
-- Ngân hàng: MBBank (Quân Đội)
-- Số tài khoản: 90907215521
-- Chủ tài khoản: HO KINH DOANH TAYNA
+- Ngân hàng: ${settings.bankName || 'MBBank (Quân Đội)'}
+- Số tài khoản: ${settings.bankAccountNumber || '90907215521'}
+- Chủ tài khoản: ${settings.bankAccountName || 'HO KINH DOANH TAYNA'}
 - Số tiền: ${formatCurrency(paymentAmount)}
 - Nội dung CK: ${transferMemo}
 
@@ -180,19 +169,19 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 md:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
       {/* Container Dialog */}
-      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[94vh] flex flex-col border border-emerald-100 overflow-hidden">
+      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[96vh] flex flex-col border border-emerald-100 overflow-hidden">
         
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-emerald-800 to-emerald-950 text-white shrink-0 shadow-sm">
+        <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-emerald-800 to-teal-950 text-white shrink-0 shadow-sm">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-700/60 border border-emerald-500/40 flex items-center justify-center text-emerald-200">
+            <div className="w-8 h-8 rounded-xl bg-emerald-700/60 border border-emerald-500/40 flex items-center justify-center text-emerald-200">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-base tracking-tight leading-tight">Phiếu Bán Hàng & In Bill</h3>
-              <p className="text-[11px] text-emerald-200/80 font-sans">Chuẩn in K80 & Tối ưu chụp ảnh điện thoại</p>
+              <h3 className="font-bold text-sm sm:text-base tracking-tight leading-tight">Phiếu Bán Hàng & Hóa Đơn</h3>
+              <p className="text-[11px] text-emerald-200/80">Thiết kế chuyên nghiệp • Chuẩn K80 • Không lệch text</p>
             </div>
           </div>
           <button
@@ -204,9 +193,9 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
           </button>
         </div>
 
-        {/* Thanh chọn loại hóa đơn: Tạm tính (Báo giá) / Xác nhận đơn */}
-        <div className="bg-emerald-900/10 px-3 sm:px-5 py-2 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs">
+        {/* Thanh chọn loại hóa đơn: Tạm tính / Xác nhận đơn */}
+        <div className="bg-slate-50 px-4 py-2 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsProvisional(true)}
@@ -230,12 +219,12 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               🧾 Phiếu Xác Nhận
             </button>
           </div>
-          <span className="text-[11px] text-emerald-900 font-medium">Khổ in K80 chuẩn</span>
+          <span className="text-[11px] text-emerald-900 font-semibold hidden sm:inline">Khổ in 80mm</span>
         </div>
 
-        {/* Thông báo Toast ngắn khi sao chép / chụp ảnh */}
+        {/* Thông báo Toast ngắn */}
         {toastMessage && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-emerald-900/95 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 animate-fade-in border border-emerald-500">
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-emerald-900/95 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 animate-fade-in border border-emerald-500">
             <Check className="w-3.5 h-3.5 text-emerald-400" />
             {toastMessage}
           </div>
@@ -246,174 +235,351 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
           
           {/* ========================================================= */}
           {/* VÙNG IN BILL K80 & CHỤP ẢNH                               */}
-          {/* Kích thước khổ giấy 80mm, chiều dài tự động theo nội dung */}
+          {/* Cố định kích thước 380px chuẩn mực, không dùng truncate   */}
+          {/* Giãn dòng tự nhiên tránh cắt dấu tiếng Việt                */}
           {/* ========================================================= */}
           <div
             id="tayna-k80-bill"
             ref={printContentRef}
-            className="w-[80mm] max-w-[80mm] min-w-[80mm] bg-white px-3.5 py-4 text-gray-900 shadow-md font-sans text-[11px] border border-gray-200 select-text rounded-sm"
+            className="bg-white text-gray-900 shadow-xl border border-gray-200 select-text rounded-md"
             style={{ 
-              width: '80mm', 
-              maxWidth: '80mm', 
-              minWidth: '80mm', 
-              height: 'auto', 
+              width: '380px', 
+              maxWidth: '380px', 
+              minWidth: '380px', 
+              padding: '24px 20px',
               boxSizing: 'border-box',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
-              lineHeight: '1.5'
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              lineHeight: '1.6',
+              color: '#0f172a'
             }}
           >
-            {/* 1. THƯƠNG HIỆU */}
-            <div className="text-center pb-2.5 border-b border-dashed border-gray-300">
-              <h1 className="text-[13px] font-black tracking-tight text-emerald-950 uppercase" style={{ lineHeight: '1.4' }}>
+            {/* 1. LOGO & THƯƠNG HIỆU */}
+            <div style={{ textAlign: 'center', paddingBottom: '14px', borderBottom: '1.5px dashed #cbd5e1' }}>
+              <img 
+                src="/avatar.png" 
+                alt="TAYNA Logo" 
+                style={{ 
+                  width: '56px', 
+                  height: '56px', 
+                  borderRadius: '50%', 
+                  margin: '0 auto 8px auto', 
+                  display: 'block',
+                  border: '2px solid #059669',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.06)'
+                }} 
+              />
+              <h1 style={{ 
+                fontSize: '15px', 
+                fontWeight: '900', 
+                letterSpacing: '0.4px', 
+                color: '#064e3b', 
+                textTransform: 'uppercase',
+                margin: '0 0 3px 0',
+                lineHeight: '1.4'
+              }}>
                 {settings.brandName || 'TAYNA – MÃNG CẦU BÀ ĐEN'}
               </h1>
-              <p className="text-[9.5px] text-emerald-800 font-semibold italic mt-0.5" style={{ lineHeight: '1.4' }}>
+              <p style={{ 
+                fontSize: '11px', 
+                color: '#047857', 
+                fontWeight: '600', 
+                fontStyle: 'italic',
+                margin: '0 0 6px 0',
+                lineHeight: '1.4'
+              }}>
                 {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
               </p>
-              <div className="mt-1 text-[9px] text-gray-600 flex items-center justify-center gap-1.5 flex-wrap" style={{ lineHeight: '1.4' }}>
-                <span>Hotline: <strong className="text-gray-900 font-bold">{settings.brandHotline}</strong></span>
-                {settings.brandWebsite && (
-                  <span>• {settings.brandWebsite}</span>
+              <div style={{ 
+                fontSize: '11px', 
+                color: '#475569', 
+                lineHeight: '1.5',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px'
+              }}>
+                <div>
+                  Hotline: <strong style={{ color: '#0f172a', fontWeight: '800' }}>{settings.brandHotline}</strong>
+                  {settings.brandWebsite && <span> • {settings.brandWebsite}</span>}
+                </div>
+                {settings.brandAddress && (
+                  <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                    {settings.brandAddress}
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* 2. TIÊU ĐỀ PHIẾU BÁN HÀNG */}
-            <div className="text-center my-2.5">
-              <div className="text-[12.5px] font-black uppercase tracking-wider text-emerald-950" style={{ lineHeight: '1.4' }}>
-                {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}
+            {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN */}
+            <div style={{ 
+              margin: '14px 0 12px 0', 
+              padding: '10px 12px', 
+              backgroundColor: '#f0fdf4', 
+              borderRadius: '10px', 
+              border: '1.5px solid #bbf7d0',
+              textAlign: 'center'
+            }}>
+              <div style={{ 
+                fontSize: '14px', 
+                fontWeight: '900', 
+                textTransform: 'uppercase', 
+                letterSpacing: '0.5px', 
+                color: '#064e3b',
+                lineHeight: '1.3'
+              }}>
+                {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'PHIẾU BÁN HÀNG & GIAO NHẬN'}
               </div>
-              <div className="text-[11px] font-mono font-bold text-gray-700 tracking-wide mt-0.5" style={{ lineHeight: '1.4' }}>
-                MÃ: #{order.orderCode}
-              </div>
-              <div className="flex justify-between text-[9px] text-gray-500 px-0.5 mt-1 font-medium" style={{ lineHeight: '1.4' }}>
-                <span>Đặt: {formatDate(order.createdAt)}</span>
-                <span className="font-semibold text-emerald-900">Giao: {formatDate(order.expectedDeliveryDate)}</span>
-              </div>
-            </div>
-
-            {/* 3. THÔNG TIN KHÁCH HÀNG */}
-            <div className="border-t border-b border-dashed border-gray-300 py-2 space-y-1 my-2 text-[10px]" style={{ lineHeight: '1.45' }}>
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-gray-500 shrink-0 font-medium">Khách hàng:</span>
-                <span className="font-bold text-gray-950 text-right truncate">{order.customer?.name}</span>
-              </div>
-
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-gray-500 shrink-0 font-medium">Điện thoại:</span>
-                <span className="font-bold text-gray-900 text-right font-mono">{order.customer?.phone}</span>
-              </div>
-
-              <div className="flex justify-between items-start gap-2 pt-0.5 border-t border-gray-100">
-                <span className="text-gray-500 shrink-0 font-medium">Địa chỉ nhận:</span>
-                <span className="font-semibold text-gray-900 text-right break-words leading-tight">
-                  {order.customer?.address || 'Nhận tại vườn / Tự nhận hàng'}
-                </span>
+              <div style={{ 
+                fontSize: '13px', 
+                fontFamily: 'monospace', 
+                fontWeight: '800', 
+                color: '#1e293b', 
+                marginTop: '4px',
+                letterSpacing: '0.5px'
+              }}>
+                #{order.orderCode}
               </div>
             </div>
 
-            {/* 4. CHI TIẾT SẢN PHẨM (BỐ CỤC 2 DÒNG GỌN GÀNG, KHÔNG LỆCH TEXT) */}
-            <div className="py-1.5">
-              <div className="flex justify-between font-bold text-[9.5px] pb-1 border-b border-gray-300 text-gray-700 uppercase tracking-tight" style={{ lineHeight: '1.4' }}>
-                <span>Sản phẩm / Quy cách</span>
-                <span>Thành tiền</span>
-              </div>
+            {/* 3. THÔNG TIN KHÁCH HÀNG & NGÀY GIAO */}
+            <div style={{ 
+              padding: '10px 0', 
+              borderTop: '1px solid #e2e8f0', 
+              borderBottom: '1px solid #e2e8f0',
+              fontSize: '11.5px',
+              lineHeight: '1.6'
+            }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0', width: '32%', verticalAlign: 'top' }}>
+                      Khách hàng:
+                    </td>
+                    <td style={{ color: '#0f172a', fontWeight: '800', textAlign: 'right', padding: '3px 0' }}>
+                      {order.customer?.name || 'Khách hàng'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0', verticalAlign: 'top' }}>
+                      Điện thoại:
+                    </td>
+                    <td style={{ color: '#0f172a', fontWeight: '700', fontFamily: 'monospace', textAlign: 'right', padding: '3px 0' }}>
+                      {order.customer?.phone || 'Chưa có'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0', verticalAlign: 'top' }}>
+                      Địa chỉ nhận:
+                    </td>
+                    <td style={{ color: '#0f172a', fontWeight: '600', textAlign: 'right', padding: '3px 0', wordBreak: 'break-word' }}>
+                      {order.customer?.address || 'Nhận tại vườn / Tự nhận hàng'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0', verticalAlign: 'top' }}>
+                      Ngày đặt:
+                    </td>
+                    <td style={{ color: '#334155', fontWeight: '600', textAlign: 'right', padding: '3px 0' }}>
+                      {formatDate(order.createdAt)}
+                    </td>
+                  </tr>
+                  {order.expectedDeliveryDate && (
+                    <tr>
+                      <td style={{ color: '#047857', fontWeight: '700', padding: '3px 0', verticalAlign: 'top' }}>
+                        Ngày giao:
+                      </td>
+                      <td style={{ color: '#047857', fontWeight: '800', textAlign: 'right', padding: '3px 0' }}>
+                        {formatDate(order.expectedDeliveryDate)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-              <div className="divide-y divide-gray-100 py-0.5">
-                {order.items.map((item, index) => (
-                  <div key={item.id || index} className="py-1.5 text-[10px]" style={{ lineHeight: '1.45' }}>
-                    <div className="flex justify-between items-center gap-2">
-                      <span className="font-bold text-gray-900">
-                        {item.productName}
-                      </span>
-                      <span className="font-extrabold text-gray-950 shrink-0 text-right">
-                        {formatCurrency(item.totalPrice)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-[9px] text-gray-500 mt-0.5">
-                      <span className="italic truncate pr-2">
-                        {item.packageSpec}
-                      </span>
-                      <span className="shrink-0 text-right text-gray-700 font-medium">
-                        x{item.quantity} ({formatCurrency(item.unitPrice)})
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            {/* 4. BẢNG CHI TIẾT SẢN PHẨM */}
+            <div style={{ padding: '10px 0' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ 
+                    borderBottom: '1.5px solid #0f172a', 
+                    fontSize: '11px', 
+                    fontWeight: '800', 
+                    color: '#334155',
+                    letterSpacing: '0.3px'
+                  }}>
+                    <th style={{ textAlign: 'left', padding: '4px 0', textTransform: 'uppercase' }}>
+                      Sản phẩm / Quy cách
+                    </th>
+                    <th style={{ textAlign: 'right', padding: '4px 0', textTransform: 'uppercase' }}>
+                      Thành tiền
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {order.items.map((item, index) => (
+                    <tr key={item.id || index} style={{ borderBottom: '1px dashed #e2e8f0' }}>
+                      <td style={{ padding: '8px 0', verticalAlign: 'top' }}>
+                        <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '12px', lineHeight: '1.4' }}>
+                          {item.productName}
+                        </div>
+                        <div style={{ fontSize: '10.5px', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
+                          {item.packageSpec}
+                        </div>
+                        <div style={{ fontSize: '10.5px', color: '#475569', fontWeight: '600', marginTop: '2px' }}>
+                          Số lượng: {item.quantity} × {formatCurrency(item.unitPrice)}
+                        </div>
+                      </td>
+                      <td style={{ padding: '8px 0', verticalAlign: 'top', textAlign: 'right' }}>
+                        <div style={{ fontWeight: '900', color: '#0f172a', fontSize: '12.5px', lineHeight: '1.4' }}>
+                          {formatCurrency(item.totalPrice)}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             {/* 5. TỔNG KẾT TÀI CHÍNH */}
-            <div className="space-y-1 text-[10px] pt-2 pb-2 border-t border-b border-dashed border-gray-300" style={{ lineHeight: '1.45' }}>
-              <div className="flex justify-between text-gray-600">
-                <span>Tổng tiền hàng:</span>
-                <span className="font-semibold text-gray-900">{formatCurrency(order.totalItemAmount)}</span>
-              </div>
+            <div style={{ 
+              padding: '10px 0', 
+              borderTop: '1.5px dashed #cbd5e1', 
+              fontSize: '12px',
+              lineHeight: '1.6'
+            }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ color: '#475569', padding: '3px 0' }}>Tổng tiền hàng:</td>
+                    <td style={{ textAlign: 'right', fontWeight: '700', color: '#0f172a', padding: '3px 0' }}>
+                      {formatCurrency(order.totalItemAmount)}
+                    </td>
+                  </tr>
+                  {totalPaid > 0 && (
+                    <tr>
+                      <td style={{ color: '#047857', padding: '3px 0' }}>- Đã thanh toán / cọc:</td>
+                      <td style={{ textAlign: 'right', fontWeight: '700', color: '#047857', padding: '3px 0' }}>
+                        -{formatCurrency(totalPaid)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
 
-              {totalPaid > 0 && (
-                <div className="flex justify-between text-gray-600 text-[9.5px]">
-                  <span>- Đã thanh toán / cọc:</span>
-                  <span className="font-medium text-emerald-800">-{formatCurrency(totalPaid)}</span>
-                </div>
-              )}
-
-              <div className="flex justify-between text-[11.5px] font-black text-rose-700 pt-1 border-t border-gray-200 mt-0.5">
-                <span>CÒN THANH TOÁN:</span>
-                <span className="text-[12px]">{formatCurrency(paymentAmount)}</span>
-              </div>
-            </div>
-
-            {/* 6. THÔNG TIN CHUYỂN KHOẢN (RÚT GỌN - ĐÃ GỠ BỎ ẢNH QR - KHÔNG LỆCH TEXT) */}
-            <div className="my-2.5 p-2.5 bg-slate-50/90 rounded border border-gray-200 text-[10px] space-y-1.5" style={{ lineHeight: '1.45' }}>
-              <div className="font-bold text-[10px] text-gray-900 uppercase tracking-tight flex items-center justify-between pb-1 border-b border-gray-200">
-                <span>💳 Thông tin chuyển khoản</span>
-                <span className="text-emerald-800 font-black">MBBank</span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Số tài khoản:</span>
-                <span className="font-black font-mono text-[11.5px] text-emerald-950 tracking-wider">
-                  90907215521
+              {/* Hộp CÒN PHẢI THANH TOÁN nổi bật */}
+              <div style={{ 
+                marginTop: '8px', 
+                padding: '9px 12px', 
+                backgroundColor: '#fef2f2', 
+                border: '1.5px solid #fecaca', 
+                borderRadius: '8px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}>
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', textTransform: 'uppercase' }}>
+                  CÒN PHẢI THANH TOÁN:
                 </span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Chủ tài khoản:</span>
-                <span className="font-bold text-gray-950">HO KINH DOANH TAYNA</span>
-              </div>
-
-              <div className="flex justify-between items-center pt-1 border-t border-dashed border-gray-200">
-                <span className="text-gray-600 font-semibold">Số tiền:</span>
-                <span className="font-black text-rose-700 text-[11.5px]">
+                <span style={{ fontSize: '15px', fontWeight: '900', color: '#b91c1c' }}>
                   {formatCurrency(paymentAmount)}
                 </span>
               </div>
+            </div>
 
-              <div className="flex justify-between items-center gap-1">
-                <span className="text-gray-600 font-semibold shrink-0">Nội dung CK:</span>
-                <span className="font-black font-mono text-[10.5px] text-gray-900 tracking-wide break-all text-right">
-                  {transferMemo}
+            {/* 6. THÔNG TIN CHUYỂN KHOẢN (NGẮN GỌN, TRANG NHÃ, RÕ RÀNG) */}
+            <div style={{ 
+              margin: '12px 0', 
+              padding: '12px 14px', 
+              backgroundColor: '#f8fafc', 
+              border: '1.5px solid #e2e8f0', 
+              borderRadius: '10px',
+              fontSize: '11.5px',
+              lineHeight: '1.6'
+            }}>
+              <div style={{ 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                alignItems: 'center',
+                paddingBottom: '6px',
+                borderBottom: '1px solid #cbd5e1',
+                marginBottom: '8px'
+              }}>
+                <span style={{ fontWeight: '800', color: '#0f172a', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+                  💳 Thông Tin Chuyển Khoản
+                </span>
+                <span style={{ fontWeight: '900', color: '#047857', fontSize: '12px' }}>
+                  {settings.bankName?.includes('MB') ? 'MBBANK' : settings.bankName || 'MBBANK'}
                 </span>
               </div>
+
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0', width: '35%' }}>Số tài khoản:</td>
+                    <td style={{ textAlign: 'right', fontWeight: '900', fontFamily: 'monospace', fontSize: '13px', color: '#064e3b', letterSpacing: '0.8px', padding: '3px 0' }}>
+                      {settings.bankAccountNumber || '90907215521'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0' }}>Chủ tài khoản:</td>
+                    <td style={{ textAlign: 'right', fontWeight: '700', color: '#0f172a', fontSize: '11.5px', padding: '3px 0' }}>
+                      {settings.bankAccountName || 'HO KINH DOANH TAYNA'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '3px 0' }}>Số tiền chuyển:</td>
+                    <td style={{ textAlign: 'right', fontWeight: '800', color: '#b91c1c', fontSize: '12.5px', padding: '3px 0' }}>
+                      {formatCurrency(paymentAmount)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ color: '#64748b', padding: '4px 0', verticalAlign: 'top' }}>Nội dung CK:</td>
+                    <td style={{ textAlign: 'right', padding: '4px 0' }}>
+                      <span style={{ 
+                        fontFamily: 'monospace', 
+                        fontWeight: '800', 
+                        fontSize: '11.5px', 
+                        color: '#0f172a',
+                        backgroundColor: '#fef08a',
+                        border: '1px solid #fde047',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        display: 'inline-block'
+                      }}>
+                        {transferMemo}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             {/* 7. GHI CHÚ NẾU CÓ */}
             {order.notes && (
-              <div className="my-1.5 text-[9px] text-gray-700 bg-amber-50/90 p-2 rounded border border-amber-200/60 leading-tight">
-                <strong className="text-amber-900">Ghi chú: </strong>
-                <span className="italic">{order.notes}</span>
+              <div style={{ 
+                margin: '8px 0', 
+                padding: '8px 10px', 
+                backgroundColor: '#fffbeb', 
+                border: '1px solid #fde68a', 
+                borderRadius: '6px',
+                fontSize: '11px',
+                color: '#78350f',
+                lineHeight: '1.4'
+              }}>
+                <strong style={{ color: '#92400e' }}>Ghi chú: </strong>
+                <span>{order.notes}</span>
               </div>
             )}
 
             {/* 8. LỜI CẢM ƠN & CHÂN TRANG */}
-            <div className="text-center pt-2.5 pb-0.5" style={{ lineHeight: '1.4' }}>
-              <p className="font-bold text-emerald-950 text-[10px]">
+            <div style={{ textAlign: 'center', paddingTop: '12px', lineHeight: '1.5' }}>
+              <p style={{ fontSize: '11.5px', fontWeight: '800', color: '#064e3b', margin: '0 0 2px 0' }}>
                 🌿 TAYNA XIN CHÂN THÀNH CẢM ƠN!
               </p>
-              <p className="text-[9px] text-gray-500 italic mt-0.5">
+              <p style={{ fontSize: '10.5px', color: '#64748b', fontStyle: 'italic', margin: '0 0 8px 0' }}>
                 Kính chúc Quý khách ngon miệng & vạn sự như ý!
               </p>
-              <div className="text-[8px] text-gray-400 mt-1.5 font-mono">
+              <div style={{ fontSize: '9.5px', color: '#94a3b8', fontFamily: 'monospace' }}>
                 Xuất phiếu: {formatDateTime(new Date().toISOString())}
               </div>
             </div>
@@ -421,9 +587,9 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
         </div>
 
         {/* Thanh công cụ / Action Buttons */}
-        <div className="p-3.5 bg-white border-t border-gray-200 flex flex-wrap gap-2 justify-between items-center shrink-0">
+        <div className="p-3 bg-white border-t border-gray-200 flex flex-wrap gap-2 justify-between items-center shrink-0">
           <div className="text-[11px] text-emerald-800 font-medium hidden sm:block">
-            ✓ Khổ K80 chuẩn • Thiết kế rút gọn, tinh tế • Tự động co giãn theo nội dung
+            ✓ Thiết kế chuẩn K80 • Độ phân giải cao HD • Tự động căn lề hoàn hảo
           </div>
           
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -431,7 +597,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             <button
               onClick={handleCaptureImage}
               disabled={isCapturing}
-              className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 text-white hover:from-emerald-700 hover:to-teal-800 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+              className="px-3.5 py-2 bg-gradient-to-r from-emerald-700 to-teal-800 text-white hover:from-emerald-800 hover:to-teal-900 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
               title="Chụp ảnh bill nét cao để gửi khách hoặc lưu vào Thư viện ảnh điện thoại"
             >
               {isCapturing ? (
@@ -450,18 +616,17 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             {/* Nút Sao chép gửi Zalo */}
             <button
               onClick={handleShareZalo}
-              className="px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
               title="Sao chép nội dung văn bản gửi khách qua Zalo"
             >
               {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4" />}
               <span className="hidden sm:inline">{copied ? 'Đã chép' : 'Gửi Zalo'}</span>
             </button>
 
-
             {/* Nút In K80 */}
             <button
               onClick={handlePrint}
-              className="px-3.5 py-2 bg-gray-800 text-white hover:bg-gray-900 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+              className="px-3.5 py-2 bg-gray-800 text-white hover:bg-gray-900 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
               title="In ra máy in nhiệt K80"
             >
               <Printer className="w-4 h-4" />
@@ -471,7 +636,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             {/* Nút Đóng */}
             <button
               onClick={onClose}
-              className="px-3 py-2 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-xs font-semibold transition-colors"
+              className="px-3 py-2 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-xl text-xs font-semibold transition-colors"
             >
               Đóng
             </button>
@@ -481,7 +646,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
 
       {/* MODAL XEM TRƯỚC ẢNH VỪA CHỤP (CHO ĐIỆN THOẠI CHẠM GIỮ LƯU ẢNH DỄ DÀNG) */}
       {capturedImageUrl && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto animate-fade-in">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-fade-in">
           <div className="relative bg-white rounded-2xl max-w-sm w-full p-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-100">
             <button
               onClick={() => setCapturedImageUrl(null)}
@@ -492,7 +657,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
 
             <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
               <Camera className="w-4 h-4" />
-              <span>Ảnh Đơn Hàng Đã Sẵn Sàng</span>
+              <span>Ảnh Đơn Hàng Sẵn Sàng (Chuẩn HD)</span>
             </div>
 
             <p className="text-[11px] text-gray-500 text-center">
@@ -500,11 +665,11 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             </p>
 
             {/* Ảnh xem trước chất lượng cao */}
-            <div className="max-h-[60vh] overflow-y-auto border border-gray-200 rounded-lg shadow-inner p-1 bg-gray-50">
+            <div className="max-h-[62vh] overflow-y-auto border border-gray-200 rounded-xl shadow-inner p-1.5 bg-gray-50">
               <img
                 src={capturedImageUrl}
                 alt={`Bill ${order.orderCode}`}
-                className="w-full h-auto rounded"
+                className="w-full h-auto rounded-lg"
               />
             </div>
 
