@@ -145,7 +145,7 @@ export function getStoredOrders(): Order[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.ORDERS);
     if (!raw) {
-      saveOrders([]);
+      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
       return [];
     }
     const orders: Order[] = JSON.parse(raw);

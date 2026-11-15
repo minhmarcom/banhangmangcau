@@ -116,10 +116,7 @@ export async function POST(req: Request) {
 
       // 2. Thao tác đồng bộ danh sách đơn hàng (Batch Sync)
       if (Array.isArray(body.orders)) {
-        if (body.orders.length === 0) {
-          // Xóa hết toàn bộ đơn hàng trên database
-          await supabase.from('orders').delete().neq('order_code', '');
-        } else {
+        if (body.orders.length > 0) {
           const rows = body.orders.map(orderToDb);
           await supabase.from('orders').upsert(rows, { onConflict: 'order_code' });
         }
@@ -157,7 +154,11 @@ export async function DELETE(req: Request) {
         return NextResponse.json({ success: true, message: `Đã xóa đơn ${orderCode} trên PostgreSQL` });
       }
       if (orderId) {
-        await supabase.from('orders').delete().eq('id', orderId);
+        if (orderId.length === 36 && orderId.includes('-')) {
+          await supabase.from('orders').delete().eq('id', orderId);
+        } else {
+          await supabase.from('orders').delete().eq('order_code', orderId);
+        }
         return NextResponse.json({ success: true, message: `Đã xóa đơn ID ${orderId} trên PostgreSQL` });
       }
     }

@@ -230,7 +230,8 @@ export default function Home() {
     const updated = orders.filter(o => o.id !== orderId);
     setOrders(updated);
     saveOrders(updated);
-    fetch(`/api/orders?id=${orderId}`, { method: 'DELETE' }).catch(() => {});
+    const deleteUrl = `/api/orders?id=${orderId}${targetOrder?.orderCode ? `&orderCode=${targetOrder.orderCode}` : ''}`;
+    fetch(deleteUrl, { method: 'DELETE' }).catch(() => {});
 
     logActivity('delete_order', 'order', `Xóa đơn hàng #${targetOrder?.orderCode || orderId}`, orderId);
     setActivityLogs(getStoredActivityLogs());
