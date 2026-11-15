@@ -26,7 +26,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldAlert,
-  Coins
+  Coins,
+  X,
+  CreditCard
 } from 'lucide-react';
 
 interface OrdersManagerProps {
@@ -71,7 +73,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Modal Bảo mật mật khẩu Myhpro@123
+  // Modal Bảo mật mật khẩu
   const [securityModal, setSecurityModal] = useState<{
     isOpen: boolean;
     actionType: 'delete_single' | 'delete_all' | 'reset_all';
@@ -99,23 +101,26 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
     return orders.filter((order) => {
       const term = searchTerm.toLowerCase();
       const matchSearch =
+        !searchTerm ||
         order.orderCode.toLowerCase().includes(term) ||
         order.customer.name.toLowerCase().includes(term) ||
-        order.customer.phone.includes(term) ||
-        (order.customer.address && order.customer.address.toLowerCase().includes(term));
+        order.customer.phone.includes(term);
 
       if (!matchSearch) return false;
 
-      // Quick filter
-      if (quickFilter === 'pending' && order.status !== 'pending') return false;
-      if (quickFilter === 'awaiting_deposit' && order.status !== 'awaiting_deposit' && (order.paymentStatus !== 'unpaid' || order.status === 'cancelled')) return false;
-      if (quickFilter === 'awaiting_shipment' && order.status !== 'awaiting_shipment' && order.status !== 'processing') return false;
-      if (quickFilter === 'shipping' && order.status !== 'shipping') return false;
-      if (quickFilter === 'delivered' && order.status !== 'delivered') return false;
-      if (quickFilter === 'fully_paid' && order.paymentStatus !== 'fully_paid') return false;
-      if (quickFilter === 'debt' && (order.remainingBalance <= 0 || order.status === 'cancelled')) return false;
+      // Lọc nhanh 8 trạng thái
+      if (quickFilter === 'pending') return order.status === 'pending';
+      if (quickFilter === 'awaiting_deposit') return order.status === 'awaiting_deposit';
+      if (quickFilter === 'awaiting_shipment') return order.status === 'awaiting_shipment';
+      if (quickFilter === 'shipping') return order.status === 'shipping';
+      if (quickFilter === 'delivered') return order.status === 'delivered';
+      if (quickFilter === 'fully_paid') return order.paymentStatus === 'fully_paid' || order.status === 'fully_paid';
+      if (quickFilter === 'debt') return order.remainingBalance > 0 && order.status !== 'cancelled';
 
-      if (selectedStatus !== 'all' && order.status !== selectedStatus) return false;
+      // Lọc theo dropdown chi tiết nếu có
+      if (selectedStatus !== 'all' && order.status !== selectedStatus) {
+        return false;
+      }
 
       return true;
     });
@@ -129,7 +134,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   }, [filteredOrders, currentPage]);
 
   const handleDeleteClick = (order: Order) => {
-    // Không cho nhân viên xóa đơn đã hoàn tất (Đã giao hoặc đã thanh toán đủ)
+    // Không cho nhân viên xóa đơn đã hoàn tất
     if (!isOwner && (order.status === 'delivered' || order.paymentStatus === 'fully_paid')) {
       alert('Chỉ Chủ doanh nghiệp (Owner) mới có quyền xoá đơn hàng đã hoàn tất!');
       return;
@@ -143,86 +148,49 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   };
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-4 pb-8 select-none">
+      
       {/* ========================================================= */}
-      {/* 1. THANH TÌM KIẾM, BỘ LỌC & THAO TÁC QUẢN TRỊ DANH SÁCH   */}
+      {/* 1. THANH TÌM KIẾM & BỘ LỌC CHUẨN APP MOBILE NATIVE         */}
       {/* ========================================================= */}
-      <div className="bg-white p-3 rounded-xl border border-gray-200/80 shadow-xs space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Ô tìm kiếm theo tên khách, SĐT và mã đơn */}
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3.5">
+        
+        {/* Hàng 1: Search box & Nút Tạo Đơn */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Tìm theo tên khách, SĐT, mã đơn..."
+              placeholder="Tìm tên khách, số điện thoại, mã đơn..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none transition-all placeholder:text-gray-400"
+              className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 transition-all"
             />
-          </div>
-
-          {/* Các nút thao tác */}
-          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <button
-              onClick={() => onOpenExcelExport ? onOpenExcelExport() : exportShippingManifestExcel(filteredOrders)}
-              className="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs transition-colors"
-              title="Xuất tổng số đơn hàng ra Excel (Chuẩn Mobile, Tablet & PC)"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Xuất Excel</span>
-            </button>
-
-            {isOwner && (
-              <>
-                <button
-                  onClick={() => {
-                    setSecurityModal({
-                      isOpen: true,
-                      actionType: 'reset_all',
-                      targetOrder: null,
-                    });
-                  }}
-                  className="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                  title="Đặt lại toàn bộ đơn hàng (Mật khẩu Myhpro@123)"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
-                  <span className="hidden sm:inline">Đặt lại</span>
-                  <Lock className="w-2.5 h-2.5 text-amber-600" />
-                </button>
-
-                <button
-                  onClick={() => {
-                    setSecurityModal({
-                      isOpen: true,
-                      actionType: 'delete_all',
-                      targetOrder: null,
-                    });
-                  }}
-                  className="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                  title="Xoá tất cả đơn hàng (Mật khẩu Myhpro@123)"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span className="hidden sm:inline">Xóa hết</span>
-                  <Lock className="w-2.5 h-2.5 text-rose-600" />
-                </button>
-              </>
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             )}
-
-            <button
-              onClick={onOpenCreateOrder}
-              className="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs active:scale-95 transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tạo Đơn</span>
-            </button>
           </div>
+
+          <button
+            onClick={onOpenCreateOrder}
+            className="py-2.5 px-3.5 bg-emerald-800 hover:bg-emerald-900 active:scale-95 text-white rounded-2xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span className="hidden sm:inline">Tạo Đơn Mới</span>
+            <span className="sm:hidden">Tạo Đơn</span>
+          </button>
         </div>
 
-        {/* BỘ LỌC TRẠNG THÁI CHUẨN 8 TRẠNG THÁI (CUỘN NGANG DỄ BẤM BẰNG NGÓN TAY CÁI) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs border-t border-gray-100 pt-2">
+        {/* Hàng 2: Bộ lọc trạng thái đơn hàng dạng Segmented Pills vuốt ngang */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
             { id: 'all', label: `Tất cả (${orders.length})` },
             { id: 'pending', label: 'Chờ xác nhận' },
@@ -239,10 +207,10 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                 setQuickFilter(tab.id as any);
                 setCurrentPage(1);
               }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 quickFilter === tab.id
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200 active:scale-95'
               }`}
             >
               {tab.label}
@@ -252,12 +220,31 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
       </div>
 
       {/* ========================================================= */}
-      {/* 2. DANH SÁCH ĐƠN HÀNG DẠNG MOBILE CARDS (KHÔNG TRÀN NGANG) */}
+      {/* 2. DANH SÁCH ĐƠN HÀNG DẠNG CARDS CHUẨN APP GIAO VẬN        */}
       {/* ========================================================= */}
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {paginatedOrders.length === 0 ? (
-          <div className="bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-400 text-xs">
-            Không tìm thấy đơn hàng nào phù hợp với bộ lọc
+          <div className="bg-white rounded-3xl p-10 border border-slate-100 shadow-sm text-center space-y-3">
+            <div className="w-14 h-14 rounded-3xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto shadow-inner">
+              <Search className="w-6 h-6 stroke-[1.8]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">Không tìm thấy đơn hàng nào</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {orders.length === 0
+                  ? 'Hệ thống đang ở trạng thái 0 đơn. Hãy tạo đơn đầu tiên!'
+                  : 'Không có đơn nào khớp với bộ lọc bạn chọn.'}
+              </p>
+            </div>
+            {orders.length === 0 && (
+              <button
+                onClick={onOpenCreateOrder}
+                className="mt-2 py-2 px-4 bg-emerald-800 text-white rounded-2xl text-xs font-black shadow-md inline-flex items-center gap-1.5 active:scale-95 transition-all"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Tạo Đơn Hàng Đầu Tiên</span>
+              </button>
+            )}
           </div>
         ) : (
           paginatedOrders.map((order) => {
@@ -268,60 +255,66 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
             return (
               <div
                 key={order.id}
-                className="bg-white rounded-xl border border-gray-200/80 shadow-xs hover:border-emerald-300 transition-all p-3 sm:p-4 space-y-2.5"
+                className="bg-white rounded-3xl border border-slate-100/90 shadow-sm hover:shadow-md transition-all p-4 space-y-3 overflow-hidden"
               >
-                {/* Dòng 1: Tên khách, Mã đơn, Badge trạng thái */}
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 
+                {/* Header Card: Tên khách + Mã đơn + Trạng thái */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-3">
+                    {/* Initial Avatar */}
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-800 to-teal-950 text-white flex items-center justify-center font-black text-sm shrink-0 shadow-sm">
+                      {order.customer.name ? order.customer.name.trim().charAt(0).toUpperCase() : 'K'}
+                    </div>
+
+                    <div>
+                      <h3
                         onClick={() => onSelectOrder(order)}
-                        className="font-black text-sm text-gray-950 cursor-pointer hover:text-emerald-800 transition-colors"
+                        className="font-black text-sm text-slate-900 cursor-pointer hover:text-emerald-800 transition-colors"
                       >
                         {order.customer.name}
                       </h3>
-                      <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
-                        {order.orderCode}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 mt-1">
-                      <a
-                        href={`tel:${order.customer.phone}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 hover:bg-emerald-100"
-                      >
-                        <Phone className="w-3 h-3 text-emerald-700" />
-                        <span>{order.customer.phone}</span>
-                      </a>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
+                          #{order.orderCode}
+                        </span>
+                        <a
+                          href={`tel:${order.customer.phone}`}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100 active:scale-95 transition-all"
+                        >
+                          <Phone className="w-3 h-3 text-emerald-700" />
+                          <span>{order.customer.phone}</span>
+                        </a>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Badges trạng thái */}
+                  {/* Status Pills */}
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge.color}`}>
-                      {statusBadge.label}
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 ${statusBadge.color}`}>
+                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                      <span>{statusBadge.label}</span>
                     </span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${paymentBadge.color}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${paymentBadge.color}`}>
                       {paymentBadge.label}
                     </span>
                   </div>
                 </div>
 
-                {/* Dòng 2: Danh sách mặt hàng & Đơn vị vận chuyển */}
-                <div className="bg-gray-50/70 p-2.5 rounded-lg space-y-1 text-xs">
-                  <div className="font-semibold text-gray-800 flex items-center justify-between">
-                    <span>
+                {/* Body Card: Chi tiết mặt hàng & Tổng tiền */}
+                <div className="bg-slate-50/80 rounded-2xl p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between text-slate-900 font-semibold">
+                    <span className="truncate pr-2">
                       {order.items.map(i => `${i.productName} (${i.packageSpec || `${i.quantity} thùng`})`).join(', ')}
                     </span>
-                    <span className="font-black text-emerald-950 ml-2">
+                    <span className="font-black text-emerald-950 text-sm whitespace-nowrap">
                       {formatCurrency(order.totalPayableByCustomer)}
                     </span>
                   </div>
 
+                  {/* Vận chuyển */}
                   {order.shipping?.hasShipping && (
-                    <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1 border-t border-gray-100">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/50">
                       <span className="flex items-center gap-1">
-                        <Truck className="w-3 h-3 text-gray-400" />
+                        <Truck className="w-3 h-3 text-slate-400" />
                         <span>{order.shipping.carrierName || 'Giao vận'}</span>
                       </span>
                       <span>
@@ -330,26 +323,26 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                     </div>
                   )}
 
-                  {/* Công nợ nổi bật */}
+                  {/* Cảnh báo công nợ */}
                   {hasDebt && (
-                    <div className="flex items-center justify-between text-[11px] text-rose-700 font-bold pt-1 border-t border-rose-100">
-                      <span>Cần thu còn lại:</span>
+                    <div className="flex items-center justify-between text-[11px] text-rose-700 font-black pt-1 border-t border-rose-100">
+                      <span>Khách còn nợ:</span>
                       <span>{formatCurrency(order.remainingBalance)}</span>
                     </div>
                   )}
                 </div>
 
-                {/* Dòng 3: Nút thao tác một chạm (Bấm gọi, In K80, Sửa, Xóa) */}
-                <div className="flex items-center justify-between pt-1 border-t border-gray-100 text-xs">
-                  <span className="text-[10px] text-gray-400 flex items-center gap-1">
+                {/* Footer Card: Thời gian & Nút bấm một chạm chuẩn ngón tay */}
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> {formatDate(order.createdAt)}
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    {/* In / Xem Bill K80 */}
+                    {/* In Bill K80 */}
                     <button
                       onClick={() => onOpenK80Bill(order)}
-                      className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors border border-emerald-200"
+                      className="py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-1 border border-emerald-200/70 transition-all"
                       title="Xem & Chụp Bill K80"
                     >
                       <Printer className="w-3.5 h-3.5 text-emerald-700" />
@@ -359,19 +352,19 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                     {/* Sửa đơn */}
                     <button
                       onClick={() => onEditOrder(order)}
-                      className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                      className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95 rounded-xl transition-all"
                       title="Chỉnh sửa đơn hàng"
                     >
-                      <Edit className="w-3.5 h-3.5" />
+                      <Edit className="w-4 h-4" />
                     </button>
 
-                    {/* Xóa đơn (bảo vệ bằng mật khẩu Myhpro@123) */}
+                    {/* Xóa đơn */}
                     <button
                       onClick={() => handleDeleteClick(order)}
-                      className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                      title="Xóa đơn hàng (Cần mật khẩu bảo mật)"
+                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 rounded-xl transition-all"
+                      title="Xóa đơn hàng"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -385,8 +378,8 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
       {/* 3. PHÂN TRANG (TỐI ƯU HIỆU NĂNG MẠNG DI ĐỘNG & CUỘN MƯỢT)  */}
       {/* ========================================================= */}
       {totalPages > 1 && (
-        <div className="bg-white p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs text-gray-600">
-          <span className="text-[11px]">
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between text-xs text-slate-600">
+          <span className="text-xs font-medium">
             Trang <strong>{currentPage}</strong> / {totalPages} ({filteredOrders.length} đơn)
           </span>
 
@@ -394,14 +387,14 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-gray-50"
+              className="p-2 rounded-xl border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-50 active:scale-95 transition-all"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-gray-50"
+              className="p-2 rounded-xl border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-50 active:scale-95 transition-all"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -409,7 +402,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
         </div>
       )}
 
-      {/* MODAL BẢO MẬT XÁC NHẬN MẬT KHẨU MYHPRO@123 */}
+      {/* MODAL BẢO MẬT XÁC NHẬN MẬT KHẨU */}
       <SecurityPasswordModal
         isOpen={securityModal.isOpen}
         actionType={securityModal.actionType}
@@ -418,17 +411,17 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
         onConfirm={handleConfirmSecurityAction}
         title={
           securityModal.actionType === 'delete_single'
-            ? `Xác Nhận Xoá Đơn #${securityModal.targetOrder?.orderCode}`
+            ? `Xoá Đơn Hàng #${securityModal.targetOrder?.orderCode || ''}`
             : securityModal.actionType === 'delete_all'
-            ? 'Xác Nhận XOÁ TOÀN BỘ ĐƠN HÀNG'
-            : 'Xác Nhận ĐẶT LẠI TOÀN BỘ ĐƠN HÀNG'
+            ? 'Xoá Tất Cả Danh Sách Đơn Hàng'
+            : 'Đặt Lại Toàn Bộ Đơn Hàng'
         }
         description={
           securityModal.actionType === 'delete_single'
             ? `Bạn đang thao tác xoá đơn của khách hàng "${securityModal.targetOrder?.customer?.name}". Hành động này không thể hoàn tác.`
             : securityModal.actionType === 'delete_all'
-            ? 'CẢNH BÁO: Toàn bộ danh sách đơn hàng sẽ bị xoá vĩnh viễn khỏi thiết bị!'
-            : 'Toàn bộ danh sách đơn hàng hiện tại sẽ được thay thế bằng danh sách mẫu ban đầu.'
+            ? 'CẢNH BÁO: Toàn bộ danh sách đơn hàng sẽ bị xoá trắng hoàn toàn. Vui lòng nhập mật khẩu xác nhận.'
+            : 'Toàn bộ danh sách đơn hàng sẽ được đặt lại về mặc định ban đầu.'
         }
       />
     </div>

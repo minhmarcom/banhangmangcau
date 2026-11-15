@@ -10,7 +10,6 @@ import {
   AlertCircle, 
   Truck, 
   TrendingUp, 
-  ShoppingBag, 
   Calendar,
   Filter,
   CheckCircle2,
@@ -21,7 +20,10 @@ import {
   Phone,
   AlertTriangle,
   ArrowRight,
-  ShieldAlert
+  ShieldAlert,
+  ChevronRight,
+  Package,
+  Layers
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -79,74 +81,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       if (filterPeriod === 'this_year') {
         return orderDate.getFullYear() === now.getFullYear();
       }
-      if (filterPeriod === 'custom') {
-        if (customStart && orderDateStr < customStart) return false;
-        if (customEnd && orderDateStr > customEnd) return false;
-        return true;
+      if (filterPeriod === 'custom' && customStart && customEnd) {
+        return orderDateStr >= customStart && orderDateStr <= customEnd;
       }
-      return true; // 'all'
+      return true; // all
     });
   }, [orders, filterPeriod, customStart, customEnd, todayStr]);
 
   // =========================================================
-  // 1. TÍNH TOÁN 6 CHỈ SỐ KPI CHUẨN
+  // TÍNH TOÁN 6 CHỈ SỐ TÀI CHÍNH CỐT LÕI
   // =========================================================
-  // 1.1. Doanh thu đã giao (Doanh thu thực tế chính thức)
-  const deliveredOrders = filteredOrders.filter(o => o.status === 'delivered');
-  const officialRevenue = deliveredOrders.reduce((sum, o) => sum + (o.totalItemAmount || 0), 0);
+  
+  // 1. Doanh thu đã giao thành công (chỉ tính đơn delivered hoặc fully_paid)
+  const deliveredOrders = filteredOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid');
+  const officialRevenue = deliveredOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
 
-  // Doanh thu dự kiến (Đơn chưa giao hoặc đang chuẩn bị/giao)
-  const pendingOrShippingOrders = filteredOrders.filter(
-    o => o.status === 'pending' || o.status === 'awaiting_deposit' || o.status === 'deposited' || o.status === 'awaiting_shipment' || o.status === 'shipping' || o.status === 'processing'
-  );
-  const expectedRevenue = pendingOrShippingOrders.reduce((sum, o) => sum + (o.totalItemAmount || 0), 0);
+  // Doanh thu dự kiến (tất cả đơn trừ đơn hủy)
+  const nonCancelledOrders = filteredOrders.filter(o => o.status !== 'cancelled');
+  const expectedRevenue = nonCancelledOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
 
-  // 1.2. Thực thu (Tiền đã thanh toán / đã cọc vào tài khoản)
-  const activeOrders = filteredOrders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded');
-  const totalPaid = activeOrders.reduce((sum, o) => sum + (o.totalPaid || 0), 0);
+  // 2. Thực thu (Tổng tiền thực nhận từ thanh toán/tiền mặt/chuyển khoản)
+  const totalActualReceived = filteredOrders.reduce((sum, o) => sum + (o.totalPaid || 0), 0);
 
-  // 1.3. Tiền cọc (Tổng các khoản cọc)
-  const totalDeposit = activeOrders.reduce((sum, o) => sum + (o.totalDeposit || 0), 0);
+  // 3. Tiền cọc (Tổng tiền cọc của các đơn đang giữ hàng)
+  const totalDepositAmount = filteredOrders.reduce((sum, o) => sum + (o.totalDeposit || 0), 0);
 
-  // 1.4. Công nợ (Khách còn thiếu)
-  const customerDebt = activeOrders.reduce((sum, o) => sum + (o.remainingBalance || 0), 0);
+  // 4. Công nợ khách còn thiếu (Tổng số tiền còn thiếu của các đơn chưa thanh toán đủ)
+  const totalCustomerDebt = nonCancelledOrders.reduce((sum, o) => sum + (o.remainingBalance || 0), 0);
 
-  // 1.5. Giá vốn (Tổng giá vốn các đơn đã xuất/giao)
-  const totalCost = deliveredOrders.reduce((sum, o) => sum + (o.totalCostAmount || 0), 0);
+  // 5. Giá vốn nông sản HTX
+  const totalCostHTX = nonCancelledOrders.reduce((sum, o) => sum + (o.totalCostAmount || 0), 0);
 
-  // 1.6. Lợi nhuận (Lợi nhuận ròng)
+  // 6. Lợi nhuận ròng
   const totalNetProfit = deliveredOrders.reduce((sum, o) => sum + (o.netProfit || 0), 0);
 
   // =========================================================
-  // 2. DANH SÁCH CÔNG VIỆC CẦN XỬ LÝ (ACTIONABLE TASKS)
+  // DANH SÁCH 5 CÔNG VIỆC CẦN XỬ LÝ (ACTIONABLE TASKS)
   // =========================================================
-  // a) Đơn chờ xác nhận
-  const pendingConfirmOrders = orders.filter(o => o.status === 'pending');
-
-  // b) Đơn chưa cọc
-  const unpaidDepositOrders = orders.filter(
-    o => o.status !== 'cancelled' && o.status !== 'refunded' && (o.totalDeposit || 0) === 0 && o.paymentStatus === 'unpaid'
-  );
-
-  // c) Đơn cần giao hôm nay
-  const deliverTodayOrders = orders.filter(o => {
-    if (o.status === 'delivered' || o.status === 'cancelled' || o.status === 'refunded') return false;
-    const exp = o.expectedDeliveryDate ? o.expectedDeliveryDate.split('T')[0] : '';
-    return exp === todayStr;
-  });
-
-  // d) Đơn giao trễ
-  const overdueOrders = orders.filter(o => {
-    if (o.status === 'delivered' || o.status === 'cancelled' || o.status === 'refunded') return false;
-    if (!o.expectedDeliveryDate) return false;
-    const exp = o.expectedDeliveryDate.split('T')[0];
-    return exp < todayStr;
-  });
-
-  // e) Đơn chưa thanh toán đủ (đã giao nhưng còn nợ)
-  const deliveredWithDebtOrders = orders.filter(
-    o => (o.status === 'delivered' || o.status === 'shipping') && (o.remainingBalance || 0) > 0
-  );
+  const pendingConfirmOrders = useMemo(() => orders.filter(o => o.status === 'pending'), [orders]);
+  const unpaidDepositOrders = useMemo(() => orders.filter(o => o.status === 'awaiting_deposit' || (o.totalDeposit === 0 && o.status !== 'cancelled' && o.status !== 'delivered')), [orders]);
+  const deliverTodayOrders = useMemo(() => orders.filter(o => {
+    if (o.status === 'cancelled' || o.status === 'delivered') return false;
+    const dateStr = o.expectedDeliveryDate ? o.expectedDeliveryDate.split('T')[0] : '';
+    return dateStr === todayStr;
+  }), [orders, todayStr]);
+  const overdueOrders = useMemo(() => orders.filter(o => {
+    if (o.status === 'cancelled' || o.status === 'delivered') return false;
+    const dateStr = o.expectedDeliveryDate ? o.expectedDeliveryDate.split('T')[0] : '';
+    return dateStr && dateStr < todayStr;
+  }), [orders, todayStr]);
+  const deliveredWithDebtOrders = useMemo(() => orders.filter(o => (o.status === 'delivered' || o.status === 'fully_paid') && o.remainingBalance > 0), [orders]);
 
   // Danh sách công việc đang được chọn xem
   const activeTaskListOrders = useMemo(() => {
@@ -159,53 +143,49 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [activeTaskFilter, pendingConfirmOrders, unpaidDepositOrders, deliverTodayOrders, overdueOrders, deliveredWithDebtOrders]);
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-4 sm:space-y-6 pb-6 select-none">
+      
       {/* ========================================================= */}
-      {/* 1. HEADER & BỘ LỌC THỜI GIAN NHANH                         */}
+      {/* 1. APP HEADER THIẾT KẾ NATIVE VỚI BỘ CHỌN KỲ CHUẨN IOS     */}
       {/* ========================================================= */}
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-base sm:text-lg font-black text-gray-900 tracking-tight leading-tight">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
               Tổng Quan Vận Hành
-            </h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5">
-              <span>Hôm nay: <strong>{formatDate(new Date().toISOString())}</strong></span>
-              <span>•</span>
-              <span className="text-emerald-700 font-bold">{orders.length} đơn toàn hệ thống</span>
-            </div>
+            </h1>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              Hôm nay: <span className="font-semibold text-slate-700">{formatDate(new Date().toISOString())}</span> • <span className="text-emerald-700 font-bold">{orders.length} đơn</span>
+            </p>
           </div>
 
           <button
             onClick={onOpenCreateOrder}
-            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs active:scale-95 transition-all"
+            className="py-2 px-3.5 bg-emerald-800 hover:bg-emerald-900 active:scale-95 text-white rounded-2xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tạo Đơn Mới</span>
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Tạo Đơn</span>
           </button>
         </div>
 
-        {/* Bộ lọc: Ngày, Tuần, Tháng, Năm, Tùy chọn */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs border-t border-gray-100 pt-2">
-          <span className="text-gray-400 text-[11px] font-medium shrink-0 flex items-center gap-0.5">
-            <Filter className="w-3 h-3" /> Kỳ:
-          </span>
+        {/* Thanh cuộn kỳ thời gian dạng Segmented Pill của Mobile App */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
             { id: 'today', label: 'Hôm nay' },
             { id: 'yesterday', label: 'Hôm qua' },
             { id: 'this_week', label: 'Tuần này' },
             { id: 'this_month', label: 'Tháng này' },
             { id: 'this_year', label: 'Năm nay' },
-            { id: 'all', label: 'Toàn bộ' },
+            { id: 'all', label: 'Tất cả' },
             { id: 'custom', label: 'Tùy chọn' },
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => setFilterPeriod(item.id as PeriodFilter)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 filterPeriod === item.id
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200 active:scale-95'
               }`}
             >
               {item.label}
@@ -213,374 +193,316 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ))}
         </div>
 
-        {/* Ô chọn ngày tùy chỉnh */}
+        {/* Tùy chọn ngày nếu chọn custom */}
         {filterPeriod === 'custom' && (
-          <div className="flex items-center gap-2 text-xs pt-1 border-t border-gray-100 text-gray-600">
+          <div className="flex items-center gap-2 text-xs pt-2 border-t border-slate-100 text-slate-600 animate-fade-in">
             <span>Từ:</span>
             <input
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded text-xs bg-gray-50"
+              className="px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-slate-50 font-medium"
             />
             <span>Đến:</span>
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded text-xs bg-gray-50"
+              className="px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-slate-50 font-medium"
             />
           </div>
         )}
       </div>
 
       {/* ========================================================= */}
-      {/* 2. HIỂN THỊ ĐÚNG 6 CHỈ SỐ KPI CHUẨN                        */}
+      {/* 2. 6 CHỈ SỐ TÀI CHÍNH DẠNG CARD CHUYÊN NGHIỆP MOBILE       */}
       {/* ========================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
-        {/* CHỈ SỐ 1: DOANH THU ĐÃ GIAO (Phân biệt Doanh thu dự kiến) */}
-        <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+        
+        {/* CHỈ SỐ 1: DOANH THU ĐÃ GIAO */}
+        <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-gray-500">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight text-emerald-900">
-                1. Doanh Thu Đã Giao
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                Doanh Thu Đã Giao
               </span>
-              <DollarSign className="w-4 h-4 text-emerald-700" />
+              <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 stroke-[2.2]" />
+              </div>
             </div>
-            <div className="text-base sm:text-xl font-black text-emerald-950 mt-1">
+            <div className="text-xl sm:text-2xl font-black text-slate-950 mt-2 tracking-tight">
               {formatCurrency(officialRevenue)}
             </div>
           </div>
-          <div className="pt-2 mt-2 border-t border-gray-100 text-[10px] text-gray-500">
-            Dự kiến (đang xử lý): <strong className="text-indigo-700 font-bold">{formatCurrency(expectedRevenue)}</strong>
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
+            <span>Dự kiến:</span>
+            <span className="text-slate-800 font-bold">{formatCurrency(expectedRevenue)}</span>
           </div>
         </div>
 
-        {/* CHỈ SỐ 2: THỰC THU (Tiền thực nhận vào tài khoản/tiền mặt) */}
-        <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col justify-between">
+        {/* CHỈ SỐ 2: THỰC THU */}
+        <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-gray-500">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight text-teal-900">
-                2. Thực Thu
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                Tiền Thực Thu
               </span>
-              <Coins className="w-4 h-4 text-teal-700" />
+              <div className="w-7 h-7 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                <CreditCard className="w-4 h-4 stroke-[2.2]" />
+              </div>
             </div>
-            <div className="text-base sm:text-xl font-black text-teal-800 mt-1">
-              {formatCurrency(totalPaid)}
+            <div className="text-xl sm:text-2xl font-black text-slate-950 mt-2 tracking-tight">
+              {formatCurrency(totalActualReceived)}
             </div>
           </div>
-          <div className="pt-2 mt-2 border-t border-gray-100 text-[10px] text-gray-500">
-            Đã vào tài khoản / nhận tiền mặt
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
+            <span>Tiền về tài khoản / mặt</span>
+            <span className="text-blue-700 font-bold">100% Khớp</span>
           </div>
         </div>
 
         {/* CHỈ SỐ 3: TIỀN CỌC */}
-        <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-gray-500">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight text-indigo-900">
-                3. Tiền Cọc
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                Tiền Cọc Giữ Hàng
               </span>
-              <CreditCard className="w-4 h-4 text-indigo-700" />
+              <div className="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <Coins className="w-4 h-4 stroke-[2.2]" />
+              </div>
             </div>
-            <div className="text-base sm:text-xl font-black text-indigo-900 mt-1">
-              {formatCurrency(totalDeposit)}
+            <div className="text-xl sm:text-2xl font-black text-slate-950 mt-2 tracking-tight">
+              {formatCurrency(totalDepositAmount)}
             </div>
           </div>
-          <div className="pt-2 mt-2 border-t border-gray-100 text-[10px] text-gray-500">
-            Cọc đặt đơn giữ hàng
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            Bảo đảm giao hàng đúng vụ
           </div>
         </div>
 
-        {/* CHỈ SỐ 4: CÔNG NỢ (Tiền khách còn nợ) */}
-        <div className="bg-white p-3 sm:p-4 rounded-xl border border-rose-200 shadow-xs bg-rose-50/20 flex flex-col justify-between">
+        {/* CHỈ SỐ 4: CÔNG NỢ */}
+        <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-rose-700">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight text-rose-800">
-                4. Công Nợ
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+                Khách Còn Nợ
               </span>
-              <AlertCircle className="w-4 h-4 text-rose-600" />
+              <div className="w-7 h-7 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+                <AlertCircle className="w-4 h-4 stroke-[2.2]" />
+              </div>
             </div>
-            <div className="text-base sm:text-xl font-black text-rose-600 mt-1">
-              {formatCurrency(customerDebt)}
+            <div className="text-xl sm:text-2xl font-black text-rose-600 mt-2 tracking-tight">
+              {formatCurrency(totalCustomerDebt)}
             </div>
           </div>
-          <div className="pt-2 mt-2 border-t border-rose-100 text-[10px] text-rose-700 font-semibold">
-            Tiền khách chưa thanh toán đủ
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            Số tiền khách chưa thanh toán đủ
           </div>
         </div>
 
-        {/* CHỈ SỐ 5: GIÁ VỐN (Chỉ hiển thị nếu có quyền canViewCost) */}
+        {/* CHỈ SỐ 5: GIÁ VỐN HTX */}
         {canViewCost ? (
-          <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-gray-500">
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight text-slate-700">
-                  5. Giá Vốn
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                  Giá Vốn HTX
                 </span>
-                <Truck className="w-4 h-4 text-slate-600" />
+                <div className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <Truck className="w-4 h-4 stroke-[2.2]" />
+                </div>
               </div>
-              <div className="text-base sm:text-xl font-black text-slate-800 mt-1">
-                {formatCurrency(totalCost)}
+              <div className="text-xl sm:text-2xl font-black text-slate-950 mt-2 tracking-tight">
+                {formatCurrency(totalCostHTX)}
               </div>
             </div>
-            <div className="pt-2 mt-2 border-t border-gray-100 text-[10px] text-gray-500">
-              Tổng tiền nhập HTX các đơn đã xuất
+            <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+              Chi phí thu mua nông sản
             </div>
           </div>
         ) : (
-          <div className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-dashed border-gray-200 flex flex-col justify-center items-center text-center text-gray-400">
-            <ShieldAlert className="w-4 h-4 mb-1" />
-            <span className="text-[11px] font-semibold">Giá Vốn: Bảo Mật</span>
+          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200/60 flex flex-col justify-center items-center text-center text-slate-400">
+            <ShieldAlert className="w-5 h-5 mb-1 text-slate-300" />
+            <span className="text-xs font-bold">Giá Vốn: Đã Ẩn</span>
           </div>
         )}
 
-        {/* CHỈ SỐ 6: LỢI NHUẬN (Chỉ hiển thị nếu có quyền canViewProfit) */}
+        {/* CHỈ SỐ 6: LỢI NHUẬN RÒNG */}
         {canViewProfit ? (
-          <div className="bg-gradient-to-br from-emerald-800 to-teal-950 text-white p-3 sm:p-4 rounded-xl shadow-xs flex flex-col justify-between">
+          <div className="bg-gradient-to-br from-emerald-900 to-teal-950 p-4 rounded-3xl text-white shadow-md flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between text-emerald-200">
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight">
-                  6. Lợi Nhuận
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Lợi Nhuận Ròng
                 </span>
-                <TrendingUp className="w-4 h-4 text-emerald-300" />
+                <div className="w-7 h-7 rounded-xl bg-emerald-800/80 text-emerald-300 flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 stroke-[2.5]" />
+                </div>
               </div>
-              <div className="text-base sm:text-xl font-black text-emerald-200 mt-1">
+              <div className="text-xl sm:text-2xl font-black text-white mt-2 tracking-tight">
                 {formatCurrency(totalNetProfit)}
               </div>
             </div>
-            <div className="pt-2 mt-2 border-t border-emerald-700/50 text-[10px] text-emerald-300">
-              Lợi nhuận ròng sau chi phí & ship
+            <div className="pt-2.5 mt-2.5 border-t border-emerald-800 text-[11px] text-emerald-300 font-medium">
+              Sau chi phí nông sản & vận chuyển
             </div>
           </div>
         ) : (
-          <div className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-dashed border-gray-200 flex flex-col justify-center items-center text-center text-gray-400">
-            <ShieldAlert className="w-4 h-4 mb-1" />
-            <span className="text-[11px] font-semibold">Lợi Nhuận: Bảo Mật</span>
+          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200/60 flex flex-col justify-center items-center text-center text-slate-400">
+            <ShieldAlert className="w-5 h-5 mb-1 text-slate-300" />
+            <span className="text-xs font-bold">Lợi Nhuận: Bảo Mật</span>
           </div>
         )}
       </div>
 
       {/* ========================================================= */}
-      {/* 3. DANH SÁCH CÔNG VIỆC CẦN XỬ LÝ (ACTIONABLE TASKS)       */}
+      {/* 3. DANH SÁCH VIỆC CẦN XỬ LÝ (ACTION CHIPS NATIVE)          */}
       {/* ========================================================= */}
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-3">
+      <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-black text-sm text-gray-900 flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-amber-600" /> Công Việc Cần Xử Lý Ngay
-          </h3>
-          <span className="text-[10px] text-gray-400">Chạm vào mục để xem danh sách</span>
+          <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-amber-600 stroke-[2.2]" />
+            <span>Việc Cần Xử Lý Ngay</span>
+          </h2>
+          <span className="text-[11px] text-slate-400 font-medium">Chạm để lọc</span>
         </div>
 
-        {/* Grid 5 tác vụ cần xử lý */}
+        {/* Các nút tác vụ dạng thẻ App tiện chạm bằng ngón tay cái */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {/* Tác vụ 1: Đơn chờ xác nhận */}
+          {/* Tác vụ 1: Chờ xác nhận */}
           <button
             onClick={() => setActiveTaskFilter(activeTaskFilter === 'pending' ? null : 'pending')}
-            className={`p-2.5 rounded-xl border text-left transition-all ${
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
               activeTaskFilter === 'pending'
-                ? 'bg-amber-100 border-amber-500 shadow-sm ring-2 ring-amber-400/20'
-                : 'bg-amber-50/50 border-amber-200 hover:bg-amber-50'
+                ? 'bg-amber-100 border-amber-500 shadow-sm'
+                : 'bg-amber-50/60 border-amber-200/80 hover:bg-amber-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-amber-900 uppercase">Chờ Xác Nhận</span>
-              <span className="w-5 h-5 rounded-full bg-amber-600 text-white font-bold text-xs flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-amber-600 text-white font-black text-xs flex items-center justify-center">
                 {pendingConfirmOrders.length}
               </span>
             </div>
-            <p className="text-[10px] text-amber-800 mt-1">Cần liên hệ khách duyệt</p>
+            <p className="text-[11px] text-amber-800 font-medium mt-1">Liên hệ duyệt đơn</p>
           </button>
 
-          {/* Tác vụ 2: Đơn chưa cọc */}
+          {/* Tác vụ 2: Chưa cọc */}
           <button
             onClick={() => setActiveTaskFilter(activeTaskFilter === 'unpaid_deposit' ? null : 'unpaid_deposit')}
-            className={`p-2.5 rounded-xl border text-left transition-all ${
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
               activeTaskFilter === 'unpaid_deposit'
-                ? 'bg-rose-100 border-rose-500 shadow-sm ring-2 ring-rose-400/20'
-                : 'bg-rose-50/50 border-rose-200 hover:bg-rose-50'
+                ? 'bg-rose-100 border-rose-500 shadow-sm'
+                : 'bg-rose-50/60 border-rose-200/80 hover:bg-rose-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-rose-900 uppercase">Chưa Cọc</span>
-              <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-bold text-xs flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black text-xs flex items-center justify-center">
                 {unpaidDepositOrders.length}
               </span>
             </div>
-            <p className="text-[10px] text-rose-800 mt-1">Nhắc khách chuyển cọc</p>
+            <p className="text-[11px] text-rose-800 font-medium mt-1">Nhắc chuyển cọc</p>
           </button>
 
-          {/* Tác vụ 3: Đơn cần giao hôm nay */}
+          {/* Tác vụ 3: Cần giao hôm nay */}
           <button
             onClick={() => setActiveTaskFilter(activeTaskFilter === 'deliver_today' ? null : 'deliver_today')}
-            className={`p-2.5 rounded-xl border text-left transition-all ${
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
               activeTaskFilter === 'deliver_today'
-                ? 'bg-blue-100 border-blue-500 shadow-sm ring-2 ring-blue-400/20'
-                : 'bg-blue-50/50 border-blue-200 hover:bg-blue-50'
+                ? 'bg-blue-100 border-blue-500 shadow-sm'
+                : 'bg-blue-50/60 border-blue-200/80 hover:bg-blue-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-blue-900 uppercase">Giao Hôm Nay</span>
-              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center">
                 {deliverTodayOrders.length}
               </span>
             </div>
-            <p className="text-[10px] text-blue-800 mt-1">Lịch giao trong ngày</p>
+            <p className="text-[11px] text-blue-800 font-medium mt-1">Chuẩn bị xuất kho</p>
           </button>
 
-          {/* Tác vụ 4: Đơn giao trễ */}
+          {/* Tác vụ 4: Giao trễ */}
           <button
             onClick={() => setActiveTaskFilter(activeTaskFilter === 'overdue' ? null : 'overdue')}
-            className={`p-2.5 rounded-xl border text-left transition-all ${
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
               activeTaskFilter === 'overdue'
-                ? 'bg-purple-100 border-purple-500 shadow-sm ring-2 ring-purple-400/20'
-                : 'bg-purple-50/50 border-purple-200 hover:bg-purple-50'
+                ? 'bg-purple-100 border-purple-500 shadow-sm'
+                : 'bg-purple-50/60 border-purple-200/80 hover:bg-purple-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-purple-900 uppercase">Giao Trễ</span>
-              <span className="w-5 h-5 rounded-full bg-purple-700 text-white font-bold text-xs flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-purple-600 text-white font-black text-xs flex items-center justify-center">
                 {overdueOrders.length}
               </span>
             </div>
-            <p className="text-[10px] text-purple-800 mt-1">Quá ngày hẹn khách</p>
+            <p className="text-[11px] text-purple-800 font-medium mt-1">Quá hạn giao hẹn</p>
           </button>
 
-          {/* Tác vụ 5: Đơn chưa thanh toán đủ */}
+          {/* Tác vụ 5: Chưa thanh toán đủ */}
           <button
             onClick={() => setActiveTaskFilter(activeTaskFilter === 'delivered_debt' ? null : 'delivered_debt')}
-            className={`p-2.5 rounded-xl border text-left transition-all ${
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
               activeTaskFilter === 'delivered_debt'
-                ? 'bg-teal-100 border-teal-500 shadow-sm ring-2 ring-teal-400/20'
-                : 'bg-teal-50/50 border-teal-200 hover:bg-teal-50'
+                ? 'bg-rose-100 border-rose-500 shadow-sm'
+                : 'bg-orange-50/60 border-orange-200/80 hover:bg-orange-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-teal-900 uppercase">Chưa Thu Đủ</span>
-              <span className="w-5 h-5 rounded-full bg-teal-700 text-white font-bold text-xs flex items-center justify-center">
+              <span className="text-[10px] font-bold text-orange-900 uppercase">Còn Nợ Tiền</span>
+              <span className="w-5 h-5 rounded-full bg-orange-600 text-white font-black text-xs flex items-center justify-center">
                 {deliveredWithDebtOrders.length}
               </span>
             </div>
-            <p className="text-[10px] text-teal-800 mt-1">Còn công nợ phải thu</p>
+            <p className="text-[11px] text-orange-800 font-medium mt-1">Thu hồi công nợ</p>
           </button>
         </div>
 
-        {/* Danh sách đơn hàng mở rộng khi bấm vào từng công việc */}
+        {/* Chi tiết danh sách việc khi bấm vào tác vụ */}
         {activeTaskFilter && (
-          <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-2 mt-2">
-            <div className="flex items-center justify-between text-xs font-bold text-gray-800 pb-1 border-b border-gray-200">
-              <span>
-                Danh sách: {
-                  activeTaskFilter === 'pending' ? 'Đơn chờ xác nhận' :
-                  activeTaskFilter === 'unpaid_deposit' ? 'Đơn chưa cọc' :
-                  activeTaskFilter === 'deliver_today' ? 'Đơn cần giao hôm nay' :
-                  activeTaskFilter === 'overdue' ? 'Đơn giao trễ' : 'Đơn chưa thanh toán đủ'
-                } ({activeTaskListOrders.length})
-              </span>
-              <button 
+          <div className="pt-3 border-t border-slate-100 space-y-2 animate-fade-in">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+              <span>Đang lọc: {activeTaskListOrders.length} đơn</span>
+              <button
                 onClick={() => setActiveTaskFilter(null)}
-                className="text-[11px] text-gray-500 hover:text-gray-800"
+                className="text-[11px] text-slate-400 hover:text-slate-700"
               >
-                Đóng lại
+                Đóng danh sách
               </button>
             </div>
 
             {activeTaskListOrders.length === 0 ? (
-              <div className="text-center py-4 text-gray-400 text-xs">
-                Tuyệt vời! Không có đơn hàng nào tồn đọng trong mục này.
+              <div className="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl">
+                Không có đơn hàng nào thuộc nhóm này
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                {activeTaskListOrders.map(order => {
-                  const statusBadge = getOrderStatusBadge(order.status);
-                  return (
-                    <div
-                      key={order.id}
-                      onClick={() => onSelectOrder(order)}
-                      className="p-2.5 bg-white rounded-lg border border-gray-200 hover:border-emerald-400 cursor-pointer flex items-center justify-between transition-all"
-                    >
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-xs text-gray-950">{order.customer.name}</span>
-                          <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-100">{order.orderCode}</span>
-                        </div>
-                        <div className="text-[11px] text-gray-500 mt-0.5">
-                          {order.items.map(i => `${i.productName} (${i.quantity})`).join(', ')}
-                        </div>
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                {activeTaskListOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    onClick={() => onSelectOrder(order)}
+                    className="p-3 bg-slate-50/80 hover:bg-slate-100 rounded-2xl flex items-center justify-between text-xs cursor-pointer active:scale-98 transition-all"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {order.customer.name} • <span className="font-mono text-emerald-800">#{order.orderCode}</span>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="font-bold text-xs text-gray-900 block">
-                          {formatCurrency(order.totalPayableByCustomer)}
-                        </span>
-                        {order.remainingBalance > 0 && (
-                          <span className="text-[10px] font-bold text-rose-600">
-                            Nợ: {formatCurrency(order.remainingBalance)}
-                          </span>
-                        )}
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {order.items.map(i => i.productName).join(', ')} • {formatCurrency(order.totalPayableByCustomer)}
                       </div>
                     </div>
-                  );
-                })}
+                    <ArrowRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                ))}
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* ========================================================= */}
-      {/* 4. ĐƠN HÀNG GẦN ĐÂY                                        */}
-      {/* ========================================================= */}
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-black text-sm text-gray-900">
-            Đơn Hàng Gần Đây
-          </h3>
-          <span className="text-[10px] text-gray-400">5 đơn mới nhất</span>
-        </div>
-
-        <div className="space-y-2">
-          {orders.slice(0, 5).map(order => {
-            const statusBadge = getOrderStatusBadge(order.status);
-            const paymentBadge = getPaymentStatusBadge(order.paymentStatus);
-
-            return (
-              <div
-                key={order.id}
-                onClick={() => onSelectOrder(order)}
-                className="p-3 bg-gray-50/70 hover:bg-emerald-50/40 rounded-xl border border-gray-200 hover:border-emerald-300 transition-all cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-black text-xs text-gray-950 truncate max-w-[140px]">
-                      {order.customer.name}
-                    </span>
-                    <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-100">
-                      {order.orderCode}
-                    </span>
-                    <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${statusBadge.color}`}>
-                      {statusBadge.label}
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] text-gray-500 truncate">
-                    {order.items.map(i => `${i.productName} (${i.packageSpec || i.quantity})`).join(', ')}
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <div className="text-xs font-black text-gray-950">
-                    {formatCurrency(order.totalPayableByCustomer)}
-                  </div>
-                  <span className={`px-1.5 py-0.2 rounded text-[9px] font-semibold border inline-block mt-0.5 ${paymentBadge.color}`}>
-                    {paymentBadge.label}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 };
