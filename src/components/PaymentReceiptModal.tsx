@@ -62,33 +62,53 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
     try {
       setIsCapturing(true);
 
-      const element = printContentRef.current;
-      const scrollParent = element.parentElement;
-      if (scrollParent) {
-        scrollParent.scrollTop = 0;
-      }
+      const sourceElement = printContentRef.current;
 
-      const canvas = await html2canvas(element, {
-        scale: 2.5,
+      // 1. Tạo bản sao offscreen hoàn hảo tách biệt khỏi DOM tree và scroll của modal
+      const clone = sourceElement.cloneNode(true) as HTMLElement;
+      clone.id = 'tayna-receipt-capture-clone';
+      clone.style.position = 'fixed';
+      clone.style.left = '-9999px';
+      clone.style.top = '0';
+      clone.style.width = '390px';
+      clone.style.maxWidth = '390px';
+      clone.style.minWidth = '390px';
+      clone.style.margin = '0';
+      clone.style.padding = '24px 20px';
+      clone.style.boxShadow = 'none';
+      clone.style.transform = 'none';
+      clone.style.zIndex = '-9999';
+      clone.style.backgroundColor = '#ffffff';
+
+      // Loại bỏ mọi thuộc tính gây cắt text trên mobile
+      const allElements = clone.querySelectorAll('*');
+      allElements.forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        htmlEl.style.overflow = 'visible';
+        htmlEl.style.maxHeight = 'none';
+      });
+
+      document.body.appendChild(clone);
+
+      // Đợi font rendering hoàn tất
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      // Tạo canvas sắc nét 3x (1170px width), không dính chữ và không cắt dấu tiếng Việt
+      const canvas = await html2canvas(clone, {
+        scale: 3,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
-        scrollX: 0,
-        scrollY: 0,
-        onclone: (clonedDoc) => {
-          const receipt = clonedDoc.getElementById('tayna-payment-receipt');
-          if (receipt) {
-            receipt.style.margin = '0 auto';
-            receipt.style.transform = 'none';
-            receipt.style.boxShadow = 'none';
-            const allElements = receipt.querySelectorAll('*');
-            allElements.forEach((el) => {
-              (el as HTMLElement).style.overflow = 'visible';
-            });
-          }
-        },
+        width: 390,
+        windowWidth: 420,
       });
+
+      // Gỡ bỏ bản clone khỏi DOM
+      document.body.removeChild(clone);
 
       const fileName = `TAYNA-PhieuThu-${receiptCode}.png`;
       const imageUrl = canvas.toDataURL('image/png', 1.0);
@@ -270,56 +290,52 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               </div>
             </div>
 
-            {/* 3. THÔNG TIN NGƯỜI NỘP VÀ ĐƠN HÀNG */}
+            {/* 3. THÔNG TIN NGƯỜI NỘP VÀ ĐƠN HÀNG (FLEXBOX CHỐNG CẮT DẤU TIẾNG VIỆT) */}
             <div style={{ 
-              padding: '8px 0', 
+              padding: '10px 0', 
               borderTop: '1px solid #e2e8f0', 
               borderBottom: '1px solid #e2e8f0',
-              fontSize: '11.5px',
+              fontSize: '12px',
               lineHeight: '1.6'
             }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <tbody>
-                  <tr>
-                    <td style={{ color: '#64748b', padding: '3px 0', width: '35%' }}>Họ tên người nộp:</td>
-                    <td style={{ color: '#0f172a', fontWeight: '800', textAlign: 'right', padding: '3px 0' }}>
-                      {transaction.payer_name || transaction.payerName || order.customer?.name}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style={{ color: '#64748b', padding: '3px 0' }}>Số điện thoại:</td>
-                    <td style={{ color: '#0f172a', fontWeight: '700', fontFamily: 'monospace', textAlign: 'right', padding: '3px 0' }}>
-                      {order.customer?.phone || 'Chưa có'}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style={{ color: '#64748b', padding: '3px 0' }}>Đơn hàng liên quan:</td>
-                    <td style={{ color: '#047857', fontWeight: '800', fontFamily: 'monospace', textAlign: 'right', padding: '3px 0' }}>
-                      #{order.orderCode}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style={{ color: '#64748b', padding: '3px 0' }}>Hình thức thu:</td>
-                    <td style={{ color: '#0f172a', fontWeight: '700', textAlign: 'right', padding: '3px 0' }}>
-                      {methodLabel}
-                    </td>
-                  </tr>
-                  {transaction.transaction_code && (
-                    <tr>
-                      <td style={{ color: '#64748b', padding: '3px 0' }}>Mã GD ngân hàng:</td>
-                      <td style={{ color: '#475569', fontWeight: '600', fontFamily: 'monospace', textAlign: 'right', padding: '3px 0' }}>
-                        {transaction.transaction_code || transaction.transactionCode}
-                      </td>
-                    </tr>
-                  )}
-                  <tr>
-                    <td style={{ color: '#64748b', padding: '3px 0', verticalAlign: 'top' }}>Lý do nộp:</td>
-                    <td style={{ color: '#0f172a', fontWeight: '600', textAlign: 'right', padding: '3px 0' }}>
-                      {transaction.note || (transaction.is_deposit || transaction.isDeposit ? 'Đặt cọc đơn hàng' : 'Thanh toán tiền hàng')}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3px 0', gap: '8px' }}>
+                <span style={{ color: '#64748b', flexShrink: 0 }}>Họ tên người nộp:</span>
+                <span style={{ color: '#0f172a', fontWeight: '800', textAlign: 'right', wordBreak: 'break-word', paddingBottom: '2px' }}>
+                  {transaction.payer_name || transaction.payerName || order.customer?.name}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
+                <span style={{ color: '#64748b', flexShrink: 0 }}>Số điện thoại:</span>
+                <span style={{ color: '#0f172a', fontWeight: '700', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                  {order.customer?.phone && order.customer.phone !== '0' ? order.customer.phone : '—'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
+                <span style={{ color: '#64748b', flexShrink: 0 }}>Đơn hàng liên quan:</span>
+                <span style={{ color: '#047857', fontWeight: '800', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                  #{order.orderCode}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
+                <span style={{ color: '#64748b', flexShrink: 0 }}>Hình thức thu:</span>
+                <span style={{ color: '#0f172a', fontWeight: '700', textAlign: 'right', paddingBottom: '2px' }}>
+                  {methodLabel}
+                </span>
+              </div>
+              {transaction.transaction_code && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
+                  <span style={{ color: '#64748b', flexShrink: 0 }}>Mã GD ngân hàng:</span>
+                  <span style={{ color: '#475569', fontWeight: '600', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                    {transaction.transaction_code || transaction.transactionCode}
+                  </span>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3px 0', gap: '8px' }}>
+                <span style={{ color: '#64748b', flexShrink: 0 }}>Lý do nộp:</span>
+                <span style={{ color: '#0f172a', fontWeight: '600', textAlign: 'right', wordBreak: 'break-word', paddingBottom: '2px' }}>
+                  {transaction.note || (transaction.is_deposit || transaction.isDeposit ? 'Đặt cọc đơn hàng' : 'Thanh toán tiền hàng')}
+                </span>
+              </div>
             </div>
 
             {/* 4. SỐ TIỀN THU NỔI BẬT */}

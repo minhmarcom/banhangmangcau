@@ -13,7 +13,10 @@ import {
   Check, 
   Loader2, 
   AlertCircle,
-  Banknote
+  Banknote,
+  Package,
+  RotateCcw,
+  Sparkles
 } from 'lucide-react';
 
 interface PaymentRecordModalProps {
@@ -23,14 +26,16 @@ interface PaymentRecordModalProps {
   onSuccess: (txData: any) => void;
 }
 
+type TxCategory = 'deposit' | 'payment' | 'extra_fee' | 'refund';
+
 export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
   order,
   isOpen,
   onClose,
   onSuccess,
 }) => {
+  const [category, setCategory] = useState<TxCategory>('payment');
   const [amount, setAmount] = useState<number>(0);
-  const [isDeposit, setIsDeposit] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'cash' | 'momo' | 'other'>('bank_transfer');
   const [transactionDate, setTransactionDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [payerName, setPayerName] = useState<string>('');
@@ -46,6 +51,13 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
     setAmount(val);
   };
 
+  const handleSelectPresetNote = (presetNote: string, presetAmount?: number) => {
+    setNote(presetNote);
+    if (presetAmount) {
+      setAmount(presetAmount);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || amount <= 0) {
@@ -57,7 +69,14 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      const idempotencyKey = `tx-${order.orderCode}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const isDeposit = category === 'deposit';
+      const transactionType = category === 'refund' ? 'refund' : 'payment';
+      const defaultNote = 
+        category === 'deposit' ? 'Tiền đặt cọc đơn hàng' :
+        category === 'extra_fee' ? 'Phụ thu phát sinh' :
+        category === 'refund' ? 'Giảm trừ hao hụt / hoàn tiền' : 'Thanh toán tiền hàng';
+
+      const idempotencyKey = `tx-${order.orderCode}-${category}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
       const res = await fetch('/api/payments', {
         method: 'POST',
@@ -67,9 +86,10 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
           amount: amount,
           paymentMethod: paymentMethod,
           isDeposit: isDeposit,
+          transactionType: transactionType,
           transactionDate: new Date(transactionDate).toISOString(),
           payerName: payerName || order.customer?.name,
-          note: note || (isDeposit ? 'Thu tiền đặt cọc' : 'Thu tiền thanh toán'),
+          note: note || defaultNote,
           idempotencyKey: idempotencyKey,
         }),
       });
@@ -100,7 +120,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
               <Coins className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm leading-tight">Ghi Nhận Thu Tiền / Đặt Cọc</h3>
+              <h3 className="font-bold text-sm leading-tight">Ghi Nhận Giao Dịch Tài Chính</h3>
               <p className="text-[11px] text-emerald-200/80">#{order.orderCode} • {order.customer?.name}</p>
             </div>
           </div>
@@ -113,7 +133,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3.5 text-xs">
           
           {/* Card tóm tắt công nợ hiện tại */}
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1.5">
@@ -122,7 +142,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
               <span className="font-bold text-slate-900">{formatCurrency(order.totalPayableByCustomer)}</span>
             </div>
             <div className="flex justify-between text-emerald-700">
-              <span>Đã thu trước đó:</span>
+              <span>Đã thu thực tế:</span>
               <span className="font-bold">{formatCurrency(order.totalPaid)}</span>
             </div>
             <div className="flex justify-between pt-1 border-t border-slate-200 text-rose-700 font-bold text-sm">
@@ -131,15 +151,34 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
             </div>
           </div>
 
-          {/* Chọn Loại Giao Dịch: Đặt cọc / Thanh toán */}
+          {/* Chọn Phân Loại Thu / Chi 4 Mục Rõ Ràng */}
           <div>
-            <label className="font-bold text-slate-800 block mb-1.5">Loại giao dịch thu:</label>
+            <label className="font-bold text-slate-800 block mb-1.5">Phân loại nghiệp vụ thu chi:</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setIsDeposit(true)}
-                className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all ${
-                  isDeposit
+                onClick={() => {
+                  setCategory('payment');
+                  setNote('');
+                }}
+                className={`py-2 px-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all text-xs ${
+                  category === 'payment'
+                    ? 'bg-emerald-800 text-white border-emerald-900 shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Banknote className="w-3.5 h-3.5" />
+                <span>Thanh Toán Đợt Này</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory('deposit');
+                  setNote('Tiền đặt cọc đơn hàng');
+                }}
+                className={`py-2 px-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all text-xs ${
+                  category === 'deposit'
                     ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
@@ -150,26 +189,93 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => setIsDeposit(false)}
-                className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all ${
-                  !isDeposit
-                    ? 'bg-emerald-800 text-white border-emerald-900 shadow-sm'
+                onClick={() => {
+                  setCategory('extra_fee');
+                  setNote('Phụ thu thùng xốp & bảo quản');
+                  if (!amount) setAmount(50000);
+                }}
+                className={`py-2 px-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all text-xs ${
+                  category === 'extra_fee'
+                    ? 'bg-blue-700 text-white border-blue-800 shadow-sm'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <Banknote className="w-3.5 h-3.5" />
-                <span>Thanh Toán Đợt Này</span>
+                <Package className="w-3.5 h-3.5" />
+                <span>Phụ Thu Phát Sinh</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory('refund');
+                  setNote('Giảm trừ hao hụt cân nặng');
+                }}
+                className={`py-2 px-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-all text-xs ${
+                  category === 'refund'
+                    ? 'bg-rose-700 text-white border-rose-800 shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Giảm Trừ / Hoàn Tiền</span>
               </button>
             </div>
           </div>
+
+          {/* Gợi ý chọn nhanh cho Phụ thu phát sinh */}
+          {category === 'extra_fee' && (
+            <div className="p-2.5 bg-blue-50/70 rounded-xl border border-blue-200/80 space-y-1.5 animate-fade-in">
+              <span className="text-[11px] font-bold text-blue-900 block">Khoản phụ thu phổ biến:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Thùng xốp (+50k)', note: 'Phụ thu thùng xốp gửi xe xa', val: 50000 },
+                  { label: 'Đá gel (+20k)', note: 'Phụ thu đá gel giữ lạnh', val: 20000 },
+                  { label: 'Cước ship phụ (+40k)', note: 'Phụ cước xe trung chuyển', val: 40000 },
+                  { label: 'Chọn quả VIP (+100k)', note: 'Phụ thu chọn trái mẫu cúng Rằm', val: 100000 },
+                ].map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSelectPresetNote(p.note, p.val)}
+                    className="px-2 py-1 bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-lg text-[10.5px] font-semibold"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Gợi ý chọn nhanh cho Giảm trừ hao hụt */}
+          {category === 'refund' && (
+            <div className="p-2.5 bg-rose-50/70 rounded-xl border border-rose-200/80 space-y-1.5 animate-fade-in">
+              <span className="text-[11px] font-bold text-rose-900 block">Lý do giảm trừ:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Hao hụt cân nặng (-50k)', note: 'Giảm trừ hao hụt cân nặng thực tế', val: 50000 },
+                  { label: 'Bù trừ quả dập xe (-100k)', note: 'Giảm trừ quả dập trong quá trình vận chuyển', val: 100000 },
+                  { label: 'Chiết khấu thân thiết (-50k)', note: 'Ưu đãi giảm giá khách thân thiết', val: 50000 },
+                ].map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSelectPresetNote(p.note, p.val)}
+                    className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-lg text-[10.5px] font-semibold"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Nhập số tiền thu */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="font-bold text-slate-800">
-                Số tiền thu thực tế (VNĐ) <span className="text-rose-500">*</span>:
+                {category === 'refund' ? 'Số tiền giảm trừ / hoàn lại (VNĐ)' : 'Số tiền thực tế (VNĐ)'} <span className="text-rose-500">*</span>:
               </label>
-              {remaining > 0 && (
+              {remaining > 0 && category !== 'refund' && (
                 <button
                   type="button"
                   onClick={() => handleQuickAmount(remaining)}
@@ -192,14 +298,14 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
 
             {/* Nút bấm chọn nhanh số tiền */}
             <div className="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
-              {[500000, 1000000, 2000000, 5000000].map((val) => (
+              {[50000, 100000, 200000, 500000, 1000000, 2000000].map((val) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => handleQuickAmount(val)}
                   className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold rounded-lg text-[10.5px] whitespace-nowrap transition-all"
                 >
-                  +{val / 1000}k
+                  +{val >= 1000000 ? `${val / 1000000}tr` : `${val / 1000}k`}
                 </button>
               ))}
             </div>
@@ -207,7 +313,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
 
           {/* Phương thức thanh toán */}
           <div>
-            <label className="font-bold text-slate-800 block mb-1.5">Phương thức thanh toán:</label>
+            <label className="font-bold text-slate-800 block mb-1.5">Hình thức:</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -240,7 +346,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
           {/* Ngày thu & Người nộp */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="font-bold text-slate-800 block mb-1">Ngày thu:</label>
+              <label className="font-bold text-slate-800 block mb-1">Ngày giao dịch:</label>
               <input
                 type="date"
                 value={transactionDate}
@@ -249,7 +355,7 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
               />
             </div>
             <div>
-              <label className="font-bold text-slate-800 block mb-1">Người nộp tiền:</label>
+              <label className="font-bold text-slate-800 block mb-1">Người giao dịch:</label>
               <input
                 type="text"
                 placeholder={order.customer?.name || 'Tên người nộp'}
@@ -262,13 +368,13 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
 
           {/* Ghi chú giao dịch */}
           <div>
-            <label className="font-bold text-slate-800 block mb-1">Ghi chú (nếu có):</label>
+            <label className="font-bold text-slate-800 block mb-1">Diễn giải / Ghi chú:</label>
             <input
               type="text"
-              placeholder="Ví dụ: Khách cọc trước 50%, chuyển khoản VCB..."
+              placeholder="Ví dụ: Phụ thu thùng xốp đóng gói, bớt hao hụt quả dập..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl font-medium"
             />
           </div>
 
@@ -303,7 +409,9 @@ export const PaymentRecordModal: React.FC<PaymentRecordModalProps> = ({
               ) : (
                 <>
                   <Check className="w-4 h-4 stroke-[3]" />
-                  <span>Xác Nhận Thu Tiền</span>
+                  <span>
+                    {category === 'refund' ? 'Xác Nhận Giảm Trừ' : 'Xác Nhận Thu Tiền'}
+                  </span>
                 </>
               )}
             </button>

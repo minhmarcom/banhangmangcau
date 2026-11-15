@@ -12,6 +12,7 @@ import {
 } from '@/lib/utils';
 import { PaymentRecordModal } from '@/components/PaymentRecordModal';
 import { PaymentReceiptModal } from '@/components/PaymentReceiptModal';
+import { OrderCostEditorModal } from '@/components/OrderCostEditorModal';
 import { 
   X, 
   Printer, 
@@ -33,7 +34,9 @@ import {
   ChevronDown,
   Trash2,
   PackageCheck,
-  Clock
+  Clock,
+  Calculator,
+  Edit
 } from 'lucide-react';
 
 interface OrderDetailModalProps {
@@ -65,6 +68,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   // Modal ghi nhận thanh toán & in phiếu thu
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
   const [selectedTxForReceipt, setSelectedTxForReceipt] = useState<any | null>(null);
+  const [isCostEditorOpen, setIsCostEditorOpen] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   if (!isOpen || !order) return null;
@@ -431,12 +435,24 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   {/* Cột Nội Bộ: Giá vốn & Lợi Nhuận */}
                   {isAdmin ? (
                     <div className="p-4 bg-teal-950 text-white rounded-2xl space-y-2 text-xs">
-                      <h4 className="font-bold text-teal-300 text-sm border-b pb-1.5 border-teal-800 flex items-center justify-between">
-                        <span>Lợi Nhuận & Giá Vốn Nội Bộ</span>
-                        <span className="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded uppercase font-mono">
-                          Bảo Mật
-                        </span>
-                      </h4>
+                      <div className="flex items-center justify-between border-b pb-1.5 border-teal-800">
+                        <div className="flex items-center gap-1.5">
+                          <h4 className="font-bold text-teal-300 text-sm">
+                            Lợi Nhuận & Giá Vốn
+                          </h4>
+                          <span className="text-[9px] bg-red-500 text-white px-1.5 py-0.2 rounded uppercase font-mono">
+                            Nội Bộ
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setIsCostEditorOpen(true)}
+                          className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 active:scale-95 text-teal-950 rounded-lg text-[11px] font-black flex items-center gap-1 shadow-xs transition-all"
+                          title="Sửa giá vốn thực tế & chi phí chuyến hàng"
+                        >
+                          <Edit className="w-3 h-3 stroke-[2.5]" />
+                          <span>Sửa giá vốn</span>
+                        </button>
+                      </div>
                       <div className="flex justify-between text-gray-300">
                         <span>Doanh thu đơn hàng:</span>
                         <span className="font-semibold text-white">{formatCurrency(order.totalPayableByCustomer)}</span>
@@ -601,13 +617,23 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                       Đối chiếu khối lượng cân thực tế và đơn giá nhập tại vườn Thạnh Tân / Tây Ninh
                     </p>
                   </div>
-                  <button
-                    onClick={() => onOpenHTXSlipOcr(order)}
-                    className="px-3.5 py-2 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow transition-colors"
-                  >
-                    <Layers className="w-4 h-4 text-emerald-400" />
-                    + Thêm Phiếu HTX
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setIsCostEditorOpen(true)}
+                      className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-teal-950 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                    >
+                      <Calculator className="w-4 h-4 stroke-[2.5]" />
+                      <span>Sửa Giá Vốn</span>
+                    </button>
+
+                    <button
+                      onClick={() => onOpenHTXSlipOcr(order)}
+                      className="px-3.5 py-2 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow transition-colors"
+                    >
+                      <Layers className="w-4 h-4 text-emerald-400" />
+                      + Thêm Phiếu HTX
+                    </button>
+                  </div>
                 </div>
 
                 {(!order.htxSlips || order.htxSlips.length === 0) ? (
@@ -675,6 +701,19 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           }}
           isOpen={Boolean(selectedTxForReceipt)}
           onClose={() => setSelectedTxForReceipt(null)}
+        />
+      )}
+      {/* Modal Sửa Giá Vốn & Tính Lời Lỗ Thực Tế */}
+      {isCostEditorOpen && (
+        <OrderCostEditorModal
+          order={order}
+          isOpen={isCostEditorOpen}
+          onClose={() => setIsCostEditorOpen(false)}
+          onSuccess={(updatedOrder) => {
+            if (onOrderUpdated) {
+              onOrderUpdated(updatedOrder);
+            }
+          }}
         />
       )}
     </>

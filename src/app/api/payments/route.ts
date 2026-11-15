@@ -10,6 +10,7 @@ export async function POST(req: Request) {
       amount,
       paymentMethod = 'bank_transfer',
       isDeposit = false,
+      transactionType = 'payment',
       transactionDate,
       note,
       payerName,
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       p_receipt_image_url: receiptImageUrl || null,
       p_idempotency_key: idempotencyKey || null,
       p_created_by: createdBy,
+      p_transaction_type: transactionType || 'payment',
     });
 
     if (error) {
