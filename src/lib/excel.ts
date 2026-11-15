@@ -44,7 +44,6 @@ export function exportShippingManifestExcel(
 
   const ws = XLSX.utils.json_to_sheet(manifestData);
 
-  // Đặt độ rộng cột cho file Excel đẹp mắt
   ws['!cols'] = [
     { wch: 5 },  // STT
     { wch: 18 }, // Mã đơn
@@ -63,8 +62,8 @@ export function exportShippingManifestExcel(
     { wch: 18 }, // Tổng tiền
     { wch: 16 }, // Đã thanh toán
     { wch: 22 }, // COD CÒN NỢ
-    { wch: 14 }, // Trạng thái đơn
-    { wch: 16 }, // Trạng thái thanh toán
+    { wch: 16 }, // Trạng thái đơn
+    { wch: 18 }, // Trạng thái thanh toán
     { wch: 30 }, // Ghi chú
   ];
 
@@ -80,9 +79,8 @@ export function exportSingleOrderShippingExcel(
   fileName?: string
 ) {
   const wb = XLSX.utils.book_new();
-  const actualFileName = fileName || `TAYNA-PhieuGiaoVan-${order.orderCode}-${order.customer?.name.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
+  const actualFileName = fileName || `TAYNA-PhieuGiaoVan-${order.orderCode}-${(order.customer?.name || '').replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
 
-  // Bảng thông tin vận chuyển chi tiết
   const shippingInfo = [
     { 'Thuộc Tính': 'MÃ ĐƠN HÀNG', 'Thông Tin Chi Tiết': order.orderCode },
     { 'Thuộc Tính': 'NGÀY ĐẶT HÀNG', 'Thông Tin Chi Tiết': formatDate(order.createdAt) },
@@ -105,7 +103,6 @@ export function exportSingleOrderShippingExcel(
   wsInfo['!cols'] = [{ wch: 30 }, { wch: 50 }];
   XLSX.utils.book_append_sheet(wb, wsInfo, 'Thông Tin Giao Hàng');
 
-  // Bảng chi tiết sản phẩm kiện hàng
   const itemsData = order.items.map((item, idx) => ({
     'STT': idx + 1,
     'Tên Hàng Hóa': item.productName,
@@ -134,188 +131,145 @@ export function exportSingleOrderShippingExcel(
 }
 
 // =====================================================================
-// 3. XUẤT BÁO CÁO KINH DOANH TỔNG HỢP (6 SHEETS)
+// 3. XUẤT TỔNG SỐ ĐƠN HÀNG CHUẨN ĐA THIẾT BỊ (MASTER EXPORT)
 // =====================================================================
-export function exportTaynaBusinessReportToExcel(orders: Order[], fileName = 'Bao-Cao-Kinh-Doanh-TAYNA.xlsx') {
+export interface MasterExportOptions {
+  fileName?: string;
+  templateType?: 'full' | 'manifest' | 'accounting' | 'items';
+  title?: string;
+}
+
+export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportOptions) {
   const wb = XLSX.utils.book_new();
+  const dateStr = new Date().toISOString().split('T')[0];
+  const templateType = options?.templateType || 'full';
+  const defaultFileName = `TAYNA_TONG_HOP_DON_HANG_${dateStr}.xlsx`;
+  const fileName = options?.fileName || defaultFileName;
 
-  // 1. Sheet: Đơn hàng
-  const ordersData = orders.map((o, idx) => ({
+  // 1. TÍNH TOÁN THỐNG KÊ TỔNG QUAN
+  const totalOrdersCount = orders.length;
+  const totalItemAmountAll = orders.reduce((s, o) => s + (o.totalItemAmount || 0), 0);
+  const totalShippingFeeAll = orders.reduce((s, o) => s + (o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0), 0);
+  const totalPayableAll = orders.reduce((s, o) => s + (o.totalPayableByCustomer || 0), 0);
+  const totalPaidAll = orders.reduce((s, o) => s + (o.totalPaid || 0), 0);
+  const totalDepositAll = orders.reduce((s, o) => s + (o.totalDeposit || 0), 0);
+  const totalDebtAll = orders.reduce((s, o) => s + (o.remainingBalance || 0), 0);
+  const totalPackagesAll = orders.reduce((s, o) => s + o.items.reduce((si, i) => si + (i.quantity || 0), 0), 0);
+  const totalWeightKgAll = orders.reduce((s, o) => s + o.items.reduce((si, i) => si + (i.totalWeight || 0), 0), 0);
+
+  // SHEET 1: TỔNG QUAN THỐNG KÊ
+  const summaryData = [
+    { 'CHỈ SỐ TỔNG HỢP': 'TÊN HỆ THỐNG', 'GIÁ TRỊ THỰC TẾ': 'TAYNA – MÃNG CẦU BÀ ĐEN TÂY NINH' },
+    { 'CHỈ SỐ TỔNG HỢP': 'NGÀY XUẤT BÁO CÁO', 'GIÁ TRỊ THỰC TẾ': formatDate(new Date().toISOString()) },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ ĐƠN HÀNG XUẤT', 'GIÁ TRỊ THỰC TẾ': `${totalOrdersCount} ĐƠN` },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ KIỆN HÀNG (THÙNG/HỘP)', 'GIÁ TRỊ THỰC TẾ': `${totalPackagesAll} KIỆN` },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG KHỐI LƯỢNG MÃNG CẦU (KG)', 'GIÁ TRỊ THỰC TẾ': `${totalWeightKgAll} KG` },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN HÀNG BÁN RA (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CƯỚC SHIP THU KHÁCH (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalShippingFeeAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH THU TOÀN BỘ ĐƠN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPayableAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN ĐÃ THỰC THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPaidAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN CỌC ĐÃ NHẬN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDepositAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CÔNG NỢ / COD CÒN PHẢI THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDebtAll },
+  ];
+  const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+  wsSummary['!cols'] = [{ wch: 35 }, { wch: 35 }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Tổng Quan Chỉ Số');
+
+  // SHEET 2: DANH SÁCH CHI TIẾT TẤT CẢ ĐƠN HÀNG
+  const detailedOrders = orders.map((o, idx) => ({
     'STT': idx + 1,
-    'Mã đơn': o.orderCode,
-    'Ngày đặt': formatDate(o.createdAt),
-    'Ngày giao': formatDate(o.expectedDeliveryDate),
-    'Khách hàng': o.customer?.name || '',
-    'Số điện thoại': o.customer?.phone || '',
-    'Địa chỉ': o.customer?.address || '',
-    'Đơn vị vận chuyển': o.shipping?.carrierName || '',
-    'Sản phẩm & Quy cách': o.items.map(i => `${i.productName} (${i.packageSpec}) x ${i.quantity}`).join('; '),
-    'Tổng tiền hàng (VNĐ)': o.totalItemAmount,
-    'Phí ship báo khách (VNĐ)': o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0,
-    'Tổng phải thu (VNĐ)': o.totalPayableByCustomer,
-    'Đã thanh toán (VNĐ)': o.totalPaid,
-    'Còn phải thu (VNĐ)': o.remainingBalance,
-    'Trạng thái đơn': getStatusLabel(o.status),
-    'Trạng thái thanh toán': getPaymentLabel(o.paymentStatus),
-    'Ghi chú': o.notes || '',
+    'Mã Đơn': o.orderCode,
+    'Ngày Đặt': formatDate(o.createdAt),
+    'Ngày Hẹn Giao': formatDate(o.expectedDeliveryDate),
+    'Khách Hàng': o.customer?.name || '',
+    'Số Điện Thoại': o.customer?.phone || '',
+    'Địa Chỉ Giao Hàng': o.customer?.address || '',
+    'Sản Phẩm & Quy Cách': o.items.map(i => `${i.productName} (${i.packageSpec}) x${i.quantity}`).join('; '),
+    'Tổng Số Kiện': o.items.reduce((s, i) => s + (i.quantity || 0), 0),
+    'Tổng Khối Lượng (Kg)': o.items.reduce((s, i) => s + (i.totalWeight || 0), 0),
+    'Tiền Hàng (VNĐ)': o.totalItemAmount,
+    'Phí Ship Khách Trả (VNĐ)': o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0,
+    'Tổng Phải Thu (VNĐ)': o.totalPayableByCustomer,
+    'Đã Thanh Toán/Cọc (VNĐ)': o.totalPaid,
+    'Tiền Cọc (VNĐ)': o.totalDeposit,
+    'Còn Nợ / COD (VNĐ)': o.remainingBalance,
+    'Đơn Vị Vận Chuyển': o.shipping?.carrierName || '',
+    'Trạng Thái Đơn': getStatusLabel(o.status),
+    'Trạng Thái Thanh Toán': getPaymentLabel(o.paymentStatus),
+    'Ghi Chú Đơn': o.notes || '',
   }));
-  const wsOrders = XLSX.utils.json_to_sheet(ordersData);
-  XLSX.utils.book_append_sheet(wb, wsOrders, 'Đơn hàng');
+  const wsOrders = XLSX.utils.json_to_sheet(detailedOrders);
+  wsOrders['!cols'] = [
+    { wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 14 },
+    { wch: 35 }, { wch: 40 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 16 },
+    { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 25 }, { wch: 18 },
+    { wch: 18 }, { wch: 30 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsOrders, 'Danh Sách Đơn Hàng');
 
-  // 2. Sheet: Thanh toán
-  const paymentsData: any[] = [];
-  let pIdx = 1;
+  // SHEET 3: CHI TIẾT TỪNG MẶT HÀNG (ITEMS LEVEL)
+  const itemsBreakdown: any[] = [];
+  let itemIdx = 1;
   orders.forEach(o => {
-    (o.payments || []).forEach(p => {
-      paymentsData.push({
-        'STT': pIdx++,
-        'Mã đơn': o.orderCode,
-        'Khách hàng': o.customer?.name || '',
-        'Ngày thanh toán': formatDate(p.date),
-        'Loại giao dịch': p.isDeposit ? 'Tiền đặt cọc' : 'Thanh toán đợt sau',
-        'Số tiền (VNĐ)': p.amount,
-        'Hình thức': p.paymentMethod === 'bank_transfer' ? 'Chuyển khoản ngân hàng' : (p.paymentMethod === 'cash' ? 'Tiền mặt' : 'Khác'),
-        'Mã giao dịch / Ngân hàng': `${p.transactionCode || ''} ${p.bankName ? '(' + p.bankName + ')' : ''}`.trim(),
-        'Người chuyển': p.payerName || '',
-        'Nội dung chuyển khoản': p.content || '',
-        'Đã xác minh': p.verified ? 'Đã duyệt' : 'Chờ xác nhận',
+    (o.items || []).forEach(item => {
+      itemsBreakdown.push({
+        'STT': itemIdx++,
+        'Mã Đơn': o.orderCode,
+        'Khách Hàng': o.customer?.name || '',
+        'Số Điện Thoại': o.customer?.phone || '',
+        'Tên Sản Phẩm': item.productName,
+        'Phân Loại': item.productType === 'gift_box' ? 'Hộp Quà' : item.productType.toUpperCase(),
+        'Quy Cách Thùng/Hộp': item.packageSpec,
+        'Số Lượng': item.quantity,
+        'Trọng Lượng Đơn Vị (Kg)': item.weightPerUnit,
+        'Tổng Kg': item.totalWeight,
+        'Đơn Giá (VNĐ)': item.unitPrice,
+        'Thành Tiền (VNĐ)': item.totalPrice,
+        'Ngày Đặt': formatDate(o.createdAt),
+        'Trạng Thái Đơn': getStatusLabel(o.status),
       });
     });
   });
-  const wsPayments = XLSX.utils.json_to_sheet(paymentsData);
-  XLSX.utils.book_append_sheet(wb, wsPayments, 'Thanh toán');
+  const wsItems = XLSX.utils.json_to_sheet(itemsBreakdown);
+  wsItems['!cols'] = [
+    { wch: 6 }, { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 25 }, { wch: 14 },
+    { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 18 },
+    { wch: 12 }, { wch: 16 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsItems, 'Chi Tiết Sản Lượng Kiện');
 
-  // 3. Sheet: Giá nhập (Nội bộ từ HTX)
-  const costData: any[] = [];
-  let cIdx = 1;
-  orders.forEach(o => {
-    if (o.htxSlips && o.htxSlips.length > 0) {
-      o.htxSlips.forEach(s => {
-        costData.push({
-          'STT': cIdx++,
-          'Mã đơn TAYNA': o.orderCode,
-          'Số phiếu HTX': s.slipCode,
-          'Nhà cung cấp': s.supplierName,
-          'Ngày giao': formatDate(s.deliveryDate),
-          'Sản phẩm nhập': s.productName,
-          'Khối lượng thực (kg)': s.quantityKg,
-          'Đơn giá nhập (VNĐ/kg)': s.costPricePerKg,
-          'Tổng tiền nhập (VNĐ)': s.totalCost,
-          'Ghi chú': s.note || '',
-        });
-      });
-    } else {
-      o.items.forEach(item => {
-        costData.push({
-          'STT': cIdx++,
-          'Mã đơn TAYNA': o.orderCode,
-          'Số phiếu HTX': 'Theo bảng giá vốn',
-          'Nhà cung cấp': 'HTX Mãng Cầu Tây Ninh',
-          'Ngày giao': formatDate(o.expectedDeliveryDate),
-          'Sản phẩm nhập': item.productName,
-          'Khối lượng thực (kg)': item.totalWeight,
-          'Đơn giá nhập (VNĐ/kg)': item.costPricePerUnit || 0,
-          'Tổng tiền nhập (VNĐ)': item.totalCostPrice || 0,
-          'Ghi chú': 'Giá vốn tiêu chuẩn',
-        });
-      });
-    }
-  });
-  const wsCost = XLSX.utils.json_to_sheet(costData);
-  XLSX.utils.book_append_sheet(wb, wsCost, 'Giá nhập');
-
-  // 4. Sheet: Chi phí (Phí ship TAYNA chịu, phát sinh)
-  const expensesData: any[] = [];
-  let eIdx = 1;
-  orders.forEach(o => {
-    if (o.shipping?.hasShipping) {
-      expensesData.push({
-        'STT': eIdx++,
-        'Mã đơn': o.orderCode,
-        'Khách hàng': o.customer?.name || '',
-        'Loại chi phí': 'Chi phí vận chuyển',
-        'Đơn vị vận chuyển': o.shipping.carrierName || 'Nhà xe / Shipper',
-        'Bên chịu phí': o.shipping.payer === 'tayna' ? 'TAYNA chịu cước' : (o.shipping.payer === 'customer' ? 'Khách chịu phí' : 'Freeship ưu đãi'),
-        'Phí thu của khách (VNĐ)': o.shipping.payer === 'customer' ? o.shipping.customerShippingFee : 0,
-        'Cước thực tế trả nhà xe (VNĐ)': o.shipping.actualShippingFee,
-        'TAYNA chịu chi phí (VNĐ)': o.taynaShippingCost,
-        'Ghi chú': o.shipping.note || '',
-      });
-    }
-    if (o.otherInternalCosts && o.otherInternalCosts > 0) {
-      expensesData.push({
-        'STT': eIdx++,
-        'Mã đơn': o.orderCode,
-        'Khách hàng': o.customer?.name || '',
-        'Loại chi phí': 'Chi phí đóng gói / Phát sinh khác',
-        'Đơn vị vận chuyển': '-',
-        'Bên chịu phí': 'TAYNA',
-        'Phí thu của khách (VNĐ)': 0,
-        'Cước thực tế trả nhà xe (VNĐ)': 0,
-        'TAYNA chịu chi phí (VNĐ)': o.otherInternalCosts,
-        'Ghi chú': 'Vật tư, thùng xốp, băng keo',
-      });
-    }
-  });
-  const wsExpenses = XLSX.utils.json_to_sheet(expensesData);
-  XLSX.utils.book_append_sheet(wb, wsExpenses, 'Chi phí');
-
-  // 5. Sheet: Doanh thu
-  const revenueData = orders.map((o, idx) => ({
-    'STT': idx + 1,
-    'Mã đơn': o.orderCode,
-    'Ngày ghi nhận': formatDate(o.deliveredDate || o.createdAt),
-    'Khách hàng': o.customer?.name || '',
-    'Trạng thái': o.status === 'delivered' ? 'Doanh thu chính thức' : 'Doanh thu dự kiến',
-    'Doanh thu bán hàng (VNĐ)': o.totalItemAmount,
-    'Thu hộ tiền ship (VNĐ)': o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0,
-    'Tổng doanh số ghi nhận (VNĐ)': o.totalPayableByCustomer,
-    'Thực thu đã vào tài khoản (VNĐ)': o.totalPaid,
-    'Công nợ chưa thu (VNĐ)': o.remainingBalance,
-  }));
-  const wsRevenue = XLSX.utils.json_to_sheet(revenueData);
-  XLSX.utils.book_append_sheet(wb, wsRevenue, 'Doanh thu');
-
-  // 6. Sheet: Lợi nhuận
-  const profitData = orders.map((o, idx) => ({
-    'STT': idx + 1,
-    'Mã đơn': o.orderCode,
-    'Khách hàng': o.customer?.name || '',
-    'Trạng thái đơn': getStatusLabel(o.status),
-    'Doanh thu tiền hàng (VNĐ)': o.totalItemAmount,
-    'Giá vốn nhập HTX (VNĐ)': o.totalCostAmount,
-    'Lợi nhuận gộp (VNĐ)': o.grossProfit,
-    'Tỷ suất lợi nhuận gộp (%)': o.totalItemAmount > 0 ? ((o.grossProfit / o.totalItemAmount) * 100).toFixed(1) + '%' : '0%',
-    'Cước ship TAYNA chịu (VNĐ)': o.taynaShippingCost,
-    'Chi phí khác (VNĐ)': o.otherInternalCosts || 0,
-    'Lợi nhuận sau chi phí (VNĐ)': o.netProfit,
-    'Ghi chú': o.status !== 'delivered' ? 'Dự kiến (Chưa giao)' : 'Đã thực hiện xong',
-  }));
-  const wsProfit = XLSX.utils.json_to_sheet(profitData);
-  XLSX.utils.book_append_sheet(wb, wsProfit, 'Lợi nhuận');
-
-  // Tải file về máy tính
   XLSX.writeFile(wb, fileName);
 }
 
-function getStatusLabel(s: string) {
+// =====================================================================
+// 4. XUẤT BÁO CÁO KINH DOANH TỔNG HỢP ĐA SHEET
+// =====================================================================
+export function exportTaynaBusinessReportToExcel(orders: Order[], fileName = 'Bao-Cao-Kinh-Doanh-TAYNA.xlsx') {
+  exportOrdersMasterExcel(orders, { fileName });
+}
+
+export function getStatusLabel(s: string) {
   switch (s) {
+    case 'pending': return 'Chờ xác nhận';
+    case 'awaiting_deposit': return 'Chờ đặt cọc';
+    case 'deposited': return 'Đã đặt cọc';
+    case 'awaiting_shipment':
+    case 'processing': return 'Chờ giao (đóng thùng)';
+    case 'shipping': return 'Đang giao hàng';
     case 'delivered': return 'Đã giao hàng';
-    case 'shipping': return 'Đang giao';
-    case 'processing': return 'Đang chuẩn bị';
-    case 'pending': return 'Chờ duyệt';
+    case 'fully_paid': return 'Đã thanh toán đủ';
     case 'cancelled': return 'Đã hủy';
     case 'refunded': return 'Đã hoàn tiền';
     default: return s;
   }
 }
 
-function getPaymentLabel(p: string) {
+export function getPaymentLabel(p: string) {
   switch (p) {
     case 'fully_paid': return 'Đã thanh toán đủ';
     case 'partial_deposit': return 'Đã cọc 1 phần';
     case 'partial_paid': return 'Thanh toán 1 phần';
-    case 'unpaid': return 'Chưa thanh toán';
+    case 'unpaid': return 'Chưa thanh toán / Chưa cọc';
     case 'refunded': return 'Đã hoàn tiền';
     default: return p;
   }

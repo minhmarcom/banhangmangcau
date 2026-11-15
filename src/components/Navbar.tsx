@@ -13,7 +13,9 @@ import {
   Plus, 
   ShieldCheck, 
   UserCheck,
-  Smartphone
+  Smartphone,
+  LogOut,
+  Download
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -21,6 +23,8 @@ interface NavbarProps {
   onTabChange: (tab: string) => void;
   onOpenCreateOrder: () => void;
   onOpenSettings: () => void;
+  onOpenExcelExport?: () => void;
+  onLogout?: () => void;
   settings: SystemSettings;
   ordersCount: number;
   currentStaff?: StaffMember;
@@ -32,6 +36,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onTabChange,
   onOpenCreateOrder,
   onOpenSettings,
+  onOpenExcelExport,
+  onLogout,
   settings,
   ordersCount,
   currentStaff,
@@ -74,7 +80,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </div>
                 <span className="text-[10px] text-gray-500 font-medium hidden sm:block mt-0.5">
-                  Quản trị Bán hàng & Vận hành Mãng Cầu Bà Đen
+                  bh.mangcaubaden.vn
                 </span>
               </div>
             </div>
@@ -103,15 +109,27 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Right Action Bar */}
             <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Nút Xuất Excel nhanh */}
+              {onOpenExcelExport && (
+                <button
+                  onClick={onOpenExcelExport}
+                  className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+                  title="Xuất tổng số đơn hàng ra Excel (Chuẩn Mobile/PC/Tablet)"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="hidden sm:inline">Xuất Excel</span>
+                </button>
+              )}
+
               {/* Badge Nhân viên & Vai trò */}
               <button
                 onClick={() => onTabChange('more')}
                 className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold flex items-center gap-1 transition-all border ${roleBadge.color}`}
-                title="Vai trò hiện tại - Bấm để chuyển đổi trong mục Khác"
+                title="Tài khoản đang đăng nhập"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-800" />
-                <span className="truncate max-w-[100px] sm:max-w-none">
-                  {currentStaff ? currentStaff.name.split(' ')[0] : 'Owner'}: {roleBadge.label.split(' ')[0]}
+                <span className="truncate max-w-[90px] sm:max-w-none">
+                  {currentStaff ? currentStaff.name.split(' ')[0] : 'Admin'}
                 </span>
               </button>
 
@@ -123,6 +141,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span className="hidden sm:inline">Tạo Đơn</span>
               </button>
+
+              {/* Nút Đăng Xuất */}
+              {onLogout && (
+                <button
+                  onClick={onLogout}
+                  className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  title="Đăng xuất khỏi hệ thống"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -174,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* Mục 3 & 4: Bảng giá / Báo cáo */}
+          {/* Mục 3: Bảng giá */}
           <button
             onClick={() => onTabChange('pricing')}
             className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-lg transition-colors min-w-[50px] ${

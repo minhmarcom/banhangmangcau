@@ -40,6 +40,7 @@ interface OrdersManagerProps {
   onOpenK80Bill: (order: Order) => void;
   onOpenBankOcr: (order: Order) => void;
   onOpenHTXSlipOcr: (order: Order) => void;
+  onOpenExcelExport?: () => void;
   isAdmin: boolean;
   currentRole?: UserRole | 'admin' | 'staff';
   canViewCost?: boolean;
@@ -59,6 +60,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   onOpenK80Bill,
   onOpenBankOcr,
   onOpenHTXSlipOcr,
+  onOpenExcelExport,
   isAdmin,
   currentRole = 'owner',
   canViewCost = true,
@@ -165,9 +167,9 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
           {/* Các nút thao tác */}
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
             <button
-              onClick={() => exportShippingManifestExcel(filteredOrders)}
+              onClick={() => onOpenExcelExport ? onOpenExcelExport() : exportShippingManifestExcel(filteredOrders)}
               className="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs transition-colors"
-              title="Xuất thông tin giao vận ra Excel"
+              title="Xuất tổng số đơn hàng ra Excel (Chuẩn Mobile, Tablet & PC)"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Xuất Excel</span>

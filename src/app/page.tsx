@@ -51,9 +51,19 @@ import { K80BillModal } from '@/components/K80BillModal';
 import { BankReceiptOcrModal } from '@/components/BankReceiptOcrModal';
 import { HTXSlipOcrModal } from '@/components/HTXSlipOcrModal';
 import { SettingsModal } from '@/components/SettingsModal';
+import { ExcelExportModal } from '@/components/ExcelExportModal';
+import { LoginScreen } from '@/components/LoginScreen';
 
 export default function Home() {
   const [isClient, setIsClient] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentSession, setCurrentSession] = useState<{
+    username: string;
+    displayName: string;
+    role: string;
+    staffId?: string;
+  } | null>(null);
+
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
 
   // Core Data
@@ -67,6 +77,7 @@ export default function Home() {
 
   // Modals state
   const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false);
+  const [isExcelExportOpen, setIsExcelExportOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [initialCustomerForOrder, setInitialCustomerForOrder] = useState<Customer | null>(null);
   
@@ -76,7 +87,7 @@ export default function Home() {
   const [selectedOrderForHTX, setSelectedOrderForHTX] = useState<Order | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  // Load data on client mount
+  // Load data on client mount and check login session
   useEffect(() => {
     setIsClient(true);
     const loadedOrders = getStoredOrders();
@@ -84,23 +95,62 @@ export default function Home() {
     setPricingTiers(getStoredPricingTiers());
     setPricingHistory(getStoredPricingHistory());
     setSettings(getStoredSettings());
-    setStaffList(getStoredStaff());
+    const loadedStaff = getStoredStaff();
+    setStaffList(loadedStaff);
     setActivityLogs(getStoredActivityLogs());
     setCustomers(getStoredCustomers(loadedOrders));
+
+    // Kiểm tra phiên đăng nhập đã lưu
+    if (typeof window !== 'undefined') {
+      const savedSession = localStorage.getItem('tayna_auth_session') || sessionStorage.getItem('tayna_auth_session');
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          setCurrentSession(parsed);
+          setIsAuthenticated(true);
+        } catch {
+          setIsAuthenticated(false);
+        }
+      } else {
+        setIsAuthenticated(false);
+      }
+    }
   }, []);
 
+  const handleLoginSuccess = (session: {
+    username: string;
+    displayName: string;
+    role: string;
+    staffId?: string;
+  }) => {
+    setCurrentSession(session);
+    setIsAuthenticated(true);
+    logActivity('login', 'system', `Đăng nhập thành công với tài khoản: ${session.displayName} (${session.username})`);
+    setActivityLogs(getStoredActivityLogs());
+  };
+
+  const handleLogout = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('tayna_auth_session');
+      sessionStorage.removeItem('tayna_auth_session');
+    }
+    setCurrentSession(null);
+    setIsAuthenticated(false);
+  };
+
   // Xác định thông tin nhân viên & phân quyền bảo mật hiện tại
-  const currentStaff = staffList.find(s => s.id === settings.currentStaffId) || staffList[0] || {
+  const currentStaff = (currentSession?.staffId ? staffList.find(s => s.id === currentSession.staffId) : null) || 
+    staffList.find(s => s.id === settings.currentStaffId) || staffList[0] || {
     id: 'staff-owner-1',
-    name: 'Chủ DN (Owner)',
-    role: 'owner' as UserRole,
+    name: currentSession?.displayName || 'Admin TAYNA',
+    role: (currentSession?.role as UserRole) || 'owner',
     canViewCost: true,
     canViewProfit: true,
     canDeleteOrders: true,
     isActive: true,
   };
 
-  const currentRole: UserRole = currentStaff.role || 'owner';
+  const currentRole: UserRole = (currentSession?.role as UserRole) || currentStaff.role || 'owner';
   const isAdmin = currentRole === 'owner' || currentRole === 'manager';
   const canViewCost = currentStaff.canViewCost ?? (currentRole === 'owner' || currentRole === 'manager' || currentRole === 'accountant');
   const canViewProfit = currentStaff.canViewProfit ?? (currentRole === 'owner' || currentRole === 'manager' || currentRole === 'accountant');
@@ -284,6 +334,7 @@ export default function Home() {
     setIsCreateOrderOpen(true);
   };
 
+  // Đang tải dữ liệu ban đầu
   if (!isClient) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -299,6 +350,19 @@ export default function Home() {
     );
   }
 
+  // =========================================================
+  // BẢO MẬT: BẮT BUỘC ĐĂNG NHẬP NỘI BỘ KHI TRUY CẬP
+  // ID: admintayna | PASS: tayna@admin104
+  // =========================================================
+  if (!isAuthenticated) {
+    return (
+      <LoginScreen
+        onLoginSuccess={handleLoginSuccess}
+        staffList={staffList}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans text-slate-900">
       {/* 1. TOP HEADER & NAVIGATION */}
@@ -311,6 +375,8 @@ export default function Home() {
           setIsCreateOrderOpen(true);
         }}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenExcelExport={() => setIsExcelExportOpen(true)}
+        onLogout={handleLogout}
         settings={settings}
         ordersCount={orders.length}
         currentStaff={currentStaff}
@@ -360,6 +426,7 @@ export default function Home() {
             onOpenK80Bill={(order) => setSelectedOrderForK80(order)}
             onOpenBankOcr={(order) => setSelectedOrderForBankOcr(order)}
             onOpenHTXSlipOcr={(order) => setSelectedOrderForHTX(order)}
+            onOpenExcelExport={() => setIsExcelExportOpen(true)}
             isAdmin={isAdmin}
             currentRole={currentRole}
             canViewCost={canViewCost}
@@ -417,8 +484,15 @@ export default function Home() {
           <div>
             <strong>TAYNA – Hệ Thống Nội Bộ</strong> • Đang đăng nhập: {currentStaff.name} ({currentRole.toUpperCase()})
           </div>
-          <div className="text-gray-400">
-            Nông Sản Mãng Cầu Núi Bà Đen, Tây Ninh • Hotline: {settings.brandHotline}
+          <div className="flex items-center gap-3 text-gray-400">
+            <span>Nông Sản Mãng Cầu Núi Bà Đen, Tây Ninh</span>
+            <span>•</span>
+            <button 
+              onClick={handleLogout} 
+              className="text-rose-600 hover:text-rose-800 font-semibold"
+            >
+              Đăng xuất
+            </button>
           </div>
         </div>
       </footer>
@@ -438,6 +512,13 @@ export default function Home() {
         editingOrder={editingOrder}
         pricingTiers={pricingTiers}
         initialCustomer={initialCustomerForOrder}
+      />
+
+      {/* Modal Xuất Dữ Liệu Excel Chuẩn Toàn Bộ Thiết Bị */}
+      <ExcelExportModal
+        isOpen={isExcelExportOpen}
+        onClose={() => setIsExcelExportOpen(false)}
+        orders={orders}
       />
 
       {/* Modal 2: Chi Tiết Đơn Hàng & Tài Chính */}
