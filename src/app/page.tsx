@@ -478,25 +478,6 @@ export default function Home() {
         )}
       </main>
 
-      {/* FOOTER TINH GỌN (ẨN TRÊN MOBILE ĐỂ TRÁNH RỐI MẮT) */}
-      <footer className="hidden md:block bg-white border-t border-gray-200 py-3 text-center text-[11px] text-gray-500 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
-          <div>
-            <strong>TAYNA – Hệ Thống Nội Bộ</strong> • Đang đăng nhập: {currentStaff.name} ({currentRole.toUpperCase()})
-          </div>
-          <div className="flex items-center gap-3 text-gray-400">
-            <span>Nông Sản Mãng Cầu Núi Bà Đen, Tây Ninh</span>
-            <span>•</span>
-            <button 
-              onClick={handleLogout} 
-              className="text-rose-600 hover:text-rose-800 font-semibold"
-            >
-              Đăng xuất
-            </button>
-          </div>
-        </div>
-      </footer>
-
       {/* ========================================================= */}
       {/* 3. MODALS                                                 */}
       {/* ========================================================= */}

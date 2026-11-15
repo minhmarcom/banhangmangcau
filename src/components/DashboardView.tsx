@@ -502,7 +502,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-xs text-gray-950">{order.customer.name}</span>
-                          <span className="font-mono text-[10px] text-gray-400">{order.orderCode}</span>
+                          <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-100">{order.orderCode}</span>
                         </div>
                         <div className="text-[11px] text-gray-500 mt-0.5">
                           {order.items.map(i => `${i.productName} (${i.quantity})`).join(', ')}
@@ -555,7 +555,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="font-black text-xs text-gray-950 truncate max-w-[140px]">
                       {order.customer.name}
                     </span>
-                    <span className="font-mono text-[10px] text-gray-400">
+                    <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-100">
                       {order.orderCode}
                     </span>
                     <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${statusBadge.color}`}>

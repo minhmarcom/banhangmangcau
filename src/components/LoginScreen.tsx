@@ -227,11 +227,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         {/* Footer ghi chú bảo mật */}
         <div className="p-3.5 bg-gray-50 border-t border-gray-100 text-center text-[10px] sm:text-[11px] text-gray-500 space-y-0.5">
-          <div>
-            Hệ Thống Nội Bộ: <strong>bh.mangcaubaden.vn</strong>
+          <div className="font-bold text-emerald-950">
+            TAYNA – MÃNG CẦU BÀ ĐEN
           </div>
           <div className="text-gray-400">
-            Bản quyền © 2026 TAYNA Farm. Mọi quyền được bảo lưu.
+            Ứng dụng Quản lý Bán hàng & Vận hành
           </div>
         </div>
       </div>

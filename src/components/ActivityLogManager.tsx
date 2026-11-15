@@ -4,17 +4,13 @@ import React, { useState } from 'react';
 import { ActivityLog, UserRole } from '@/types';
 import { formatDateTime, getRoleBadge } from '@/lib/utils';
 import { 
-  History, 
+  ClipboardList, 
   Search, 
   Filter, 
   Clock, 
   User, 
   Smartphone, 
-  Monitor, 
-  FileText,
-  DollarSign,
-  ShieldAlert,
-  Download
+  FileText
 } from 'lucide-react';
 
 interface ActivityLogManagerProps {
@@ -49,14 +45,14 @@ export const ActivityLogManager: React.FC<ActivityLogManagerProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-black text-gray-900 tracking-tight flex items-center gap-1.5">
-              <History className="w-5 h-5 text-emerald-700" /> Lịch Sử Hoạt Động (Audit Trail)
+              <ClipboardList className="w-5 h-5 text-emerald-700" /> Nhật Ký Thao Tác
             </h2>
             <p className="text-[11px] text-gray-500 mt-0.5">
-              Ghi nhận và đối soát mọi thao tác nghiệp vụ quan trọng trên hệ thống
+              Theo dõi lịch sử đơn hàng, cập nhật giá và thu tiền
             </p>
           </div>
           <span className="text-xs font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg border border-emerald-200">
-            {logs.length} sự kiện
+            {logs.length} hoạt động
           </span>
         </div>
 
@@ -79,8 +75,7 @@ export const ActivityLogManager: React.FC<ActivityLogManagerProps> = ({
               { id: 'order', label: 'Đơn hàng' },
               { id: 'payment', label: 'Thanh toán & Cọc' },
               { id: 'pricing', label: 'Bảng giá' },
-              { id: 'staff', label: 'Nhân viên' },
-              { id: 'system', label: 'Hệ thống' },
+              { id: 'staff', label: 'Nhân sự' },
             ].map(tab => (
               <button
                 key={tab.id}
@@ -98,11 +93,11 @@ export const ActivityLogManager: React.FC<ActivityLogManagerProps> = ({
         </div>
       </div>
 
-      {/* Danh sách log */}
+      {/* Danh sách log dạng app cards */}
       <div className="space-y-2">
         {filteredLogs.length === 0 ? (
           <div className="bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-400 text-xs">
-            Chưa có lịch sử hoạt động nào phù hợp
+            Chưa có hoạt động nào phù hợp
           </div>
         ) : (
           filteredLogs.map(log => {
@@ -131,10 +126,10 @@ export const ActivityLogManager: React.FC<ActivityLogManagerProps> = ({
                 </p>
 
                 <div className="flex items-center justify-between text-[10px] text-gray-400 pt-1 border-t border-gray-50">
-                  <span className="uppercase font-semibold tracking-wider text-emerald-800">
-                    Phân hệ: {log.entityType}
+                  <span className="font-semibold text-emerald-800">
+                    {log.entityType === 'order' ? 'Đơn hàng' : log.entityType === 'payment' ? 'Thanh toán' : log.entityType === 'pricing' ? 'Bảng giá' : 'Cửa hàng'}
                   </span>
-                  <span>Thiết bị: {log.ipOrDevice || 'Web App'}</span>
+                  <span>Đã ghi nhận</span>
                 </div>
               </div>
             );

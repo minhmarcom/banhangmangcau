@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Order } from '@/types';
 import { formatDate, formatCurrency } from '@/lib/utils';
-import { FolderGit2, Image as ImageIcon, Download, ExternalLink, Filter, Search, Eye } from 'lucide-react';
+import { Receipt, Image as ImageIcon, Download, ExternalLink, Filter, Search, Eye } from 'lucide-react';
 
 interface DocumentVaultProps {
   orders: Order[];
@@ -75,7 +75,7 @@ export const DocumentVault: React.FC<DocumentVaultProps> = ({ orders, isAdmin })
       <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h2 className="text-base sm:text-lg font-black text-gray-900 flex items-center gap-1.5 leading-tight">
-            <FolderGit2 className="w-4 h-4 text-emerald-700" /> Kho Chứng Từ & Biên Lai
+            <Receipt className="w-4 h-4 text-emerald-700" /> Kho Chứng Từ & Biên Lai
           </h2>
           <p className="text-[11px] text-gray-500 mt-0.5">
             Lưu trữ ảnh biên lai chuyển khoản và phiếu giao hàng HTX

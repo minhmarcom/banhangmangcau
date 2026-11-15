@@ -8,11 +8,11 @@ import { StaffManager } from '@/components/StaffManager';
 import { ActivityLogManager } from '@/components/ActivityLogManager';
 import { exportSystemBackupJSON, restoreSystemBackupJSON } from '@/lib/storage';
 import { 
-  FolderGit2, 
+  Receipt, 
   Users, 
   ShieldCheck, 
   Settings, 
-  History, 
+  ClipboardList, 
   ChevronRight, 
   Download, 
   Upload, 
@@ -98,10 +98,10 @@ export const MoreView: React.FC<MoreViewProps> = ({
 
   const menuItems = [
     { id: 'customers', label: 'Khách hàng', icon: Users, desc: `${customers.length} khách hàng`, badge: null },
-    { id: 'vault', label: 'Chứng từ', icon: FolderGit2, desc: 'Kho biên lai & phiếu HTX', badge: null },
-    { id: 'staff', label: 'Nhân viên', icon: ShieldCheck, desc: `${staffList.length} nhân sự & phân quyền`, badge: null },
-    { id: 'logs', label: 'Lịch sử', icon: History, desc: 'Audit trail hệ thống', badge: null },
-    { id: 'settings', label: 'Cài đặt', icon: Settings, desc: 'Cấu hình & Sao lưu dữ liệu', badge: null },
+    { id: 'vault', label: 'Biên lai', icon: Receipt, desc: 'Kho biên lai & phiếu giao', badge: null },
+    { id: 'staff', label: 'Nhân sự', icon: ShieldCheck, desc: `${staffList.length} nhân sự`, badge: null },
+    { id: 'logs', label: 'Nhật ký', icon: ClipboardList, desc: 'Lịch sử hoạt động', badge: null },
+    { id: 'settings', label: 'Cài đặt', icon: Settings, desc: 'Cấu hình cửa hàng', badge: null },
   ];
 
   return (
@@ -202,7 +202,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   type="text"
                   value={settings.bankAccountName}
                   onChange={(e) => onSaveSettings({ ...settings, bankAccountName: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg bg-gray-50 focus:bg-white font-mono"
+                  className="w-full px-3 py-2 border rounded-lg bg-gray-50 focus:bg-white font-bold"
                 />
               </div>
 
@@ -212,7 +212,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   type="text"
                   value={settings.bankAccountNumber}
                   onChange={(e) => onSaveSettings({ ...settings, bankAccountNumber: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg bg-gray-50 focus:bg-white font-mono font-bold"
+                  className="w-full px-3 py-2 border rounded-lg bg-gray-50 focus:bg-white font-bold"
                 />
               </div>
             </div>

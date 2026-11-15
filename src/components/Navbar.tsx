@@ -9,13 +9,8 @@ import {
   Tag, 
   FileSpreadsheet, 
   MoreHorizontal, 
-  Settings, 
   Plus, 
-  ShieldCheck, 
-  UserCheck,
-  Smartphone,
-  LogOut,
-  Download
+  LogOut
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -56,18 +51,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* ========================================================= */}
-      {/* 1. TOP HEADER: TINH GỌN, CHUẨN NỘI BỘ, KHÔNG RƯỜM RÀ     */}
+      {/* 1. TOP HEADER: THIẾT KẾ CHUẨN GIAO DIỆN MOBILE APP        */}
       {/* ========================================================= */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs print:hidden">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-2xs print:hidden">
         <div className="max-w-7xl mx-auto px-3 sm:px-6">
-          <div className="flex items-center justify-between h-13 sm:h-15 gap-2">
+          <div className="flex items-center justify-between h-13 sm:h-14 gap-2">
             
-            {/* Logo & Tên Phần Mềm Nội Bộ */}
+            {/* Logo Thương Hiệu Dạng App Icon */}
             <div 
-              className="flex items-center gap-2 cursor-pointer active:opacity-75 transition-opacity" 
+              className="flex items-center gap-2.5 cursor-pointer active:scale-98 transition-transform" 
               onClick={() => onTabChange('dashboard')}
             >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-black text-sm shadow-sm ring-1 ring-emerald-600/30">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-800 to-teal-950 text-white flex items-center justify-center font-black text-sm shadow-xs ring-2 ring-emerald-600/20">
                 TN
               </div>
               <div className="flex flex-col">
@@ -75,18 +70,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="font-black text-emerald-950 tracking-tight text-sm sm:text-base">
                     TAYNA
                   </span>
-                  <span className="text-[9px] sm:text-[10px] font-bold text-emerald-800 uppercase bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                    Nội bộ
-                  </span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block shadow-xs animate-pulse" title="Hệ thống đang hoạt động" />
                 </div>
-                <span className="text-[10px] text-gray-500 font-medium hidden sm:block mt-0.5">
-                  bh.mangcaubaden.vn
+                <span className="text-[10px] text-gray-400 font-medium hidden sm:block mt-0.5">
+                  Mãng Cầu Núi Bà Đen • Tây Ninh
                 </span>
               </div>
             </div>
 
-            {/* Desktop Navigation Tabs: 5 Mục Chuẩn (Ẩn trên điện thoại) */}
-            <nav className="hidden md:flex items-center gap-1">
+            {/* Desktop Navigation Tabs (Ẩn trên điện thoại) */}
+            <nav className="hidden md:flex items-center gap-1 bg-gray-100/70 p-1 rounded-xl border border-gray-200/50">
               {mainTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = currentTab === tab.id;
@@ -97,11 +90,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                       isActive
                         ? 'bg-emerald-800 text-white shadow-xs'
-                        : 'text-gray-600 hover:text-emerald-900 hover:bg-emerald-50'
+                        : 'text-gray-600 hover:text-emerald-950 hover:bg-white/60'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
-                    {tab.label}
+                    <span>{tab.label}</span>
                   </button>
                 );
               })}
@@ -113,21 +106,20 @@ export const Navbar: React.FC<NavbarProps> = ({
               {onOpenExcelExport && (
                 <button
                   onClick={onOpenExcelExport}
-                  className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
-                  title="Xuất tổng số đơn hàng ra Excel (Chuẩn Mobile/PC/Tablet)"
+                  className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-xl text-xs font-bold flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
+                  title="Xuất file Excel"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
                   <span className="hidden sm:inline">Xuất Excel</span>
                 </button>
               )}
 
-              {/* Badge Nhân viên & Vai trò */}
+              {/* Badge Nhân viên */}
               <button
                 onClick={() => onTabChange('more')}
-                className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold flex items-center gap-1 transition-all border ${roleBadge.color}`}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-all border shadow-2xs ${roleBadge.color}`}
                 title="Tài khoản đang đăng nhập"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-800" />
                 <span className="truncate max-w-[90px] sm:max-w-none">
                   {currentStaff ? currentStaff.name.split(' ')[0] : 'Admin'}
                 </span>
@@ -136,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Nút Tạo Đơn trên Topbar */}
               <button
                 onClick={onOpenCreateOrder}
-                className="px-2.5 sm:px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm transition-all active:scale-95"
+                className="px-2.5 sm:px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1 shadow-xs transition-all active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span className="hidden sm:inline">Tạo Đơn</span>
@@ -146,8 +138,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               {onLogout && (
                 <button
                   onClick={onLogout}
-                  className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                  title="Đăng xuất khỏi hệ thống"
+                  className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                  title="Đăng xuất"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -158,16 +150,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       </header>
 
       {/* ========================================================= */}
-      {/* 2. MOBILE BOTTOM NAVIGATION: CHUẨN GIAO DIỆN ĐIỆN THOẠI   */}
-      {/* 5 MỤC CHUẨN VÀ NÚT TẠO ĐƠN NỔI BẬT Ở GIỮA                */}
+      {/* 2. MOBILE BOTTOM NAVIGATION: CHUẨN GIAO DIỆN APP NATIVE   */}
       {/* ========================================================= */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-lg px-1 py-1 print:hidden safe-bottom">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-100 shadow-lg px-1 py-1 print:hidden safe-bottom">
         <div className="flex items-center justify-around relative">
           {/* Mục 1: Tổng quan */}
           <button
             onClick={() => onTabChange('dashboard')}
-            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-lg transition-colors min-w-[50px] ${
-              currentTab === 'dashboard' ? 'text-emerald-800 font-bold' : 'text-gray-500 font-medium'
+            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-colors min-w-[50px] ${
+              currentTab === 'dashboard' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
             }`}
           >
             <LayoutDashboard className={`w-5 h-5 ${currentTab === 'dashboard' ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
@@ -177,8 +168,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mục 2: Đơn hàng */}
           <button
             onClick={() => onTabChange('orders')}
-            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-lg transition-colors min-w-[50px] relative ${
-              currentTab === 'orders' ? 'text-emerald-800 font-bold' : 'text-gray-500 font-medium'
+            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-colors min-w-[50px] relative ${
+              currentTab === 'orders' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
             }`}
           >
             <div className="relative">
@@ -206,19 +197,19 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mục 3: Bảng giá */}
           <button
             onClick={() => onTabChange('pricing')}
-            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-lg transition-colors min-w-[50px] ${
-              currentTab === 'pricing' ? 'text-emerald-800 font-bold' : 'text-gray-500 font-medium'
+            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-colors min-w-[50px] ${
+              currentTab === 'pricing' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
             }`}
           >
             <Tag className={`w-5 h-5 ${currentTab === 'pricing' ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
             <span className="text-[10px] mt-0.5">Bảng giá</span>
           </button>
 
-          {/* Mục 5: Khác (Chứng từ, Khách hàng, Nhân viên, Cài đặt, Lịch sử) */}
+          {/* Mục 5: Khác */}
           <button
             onClick={() => onTabChange('more')}
-            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-lg transition-colors min-w-[50px] ${
-              currentTab === 'more' ? 'text-emerald-800 font-bold' : 'text-gray-500 font-medium'
+            className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-colors min-w-[50px] ${
+              currentTab === 'more' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
             }`}
           >
             <MoreHorizontal className={`w-5 h-5 ${currentTab === 'more' ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />

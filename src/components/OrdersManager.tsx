@@ -280,7 +280,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                       >
                         {order.customer.name}
                       </h3>
-                      <span className="font-mono text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.2 rounded">
+                      <span className="font-bold text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                         {order.orderCode}
                       </span>
                     </div>
