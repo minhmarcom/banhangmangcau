@@ -452,30 +452,6 @@ export default function Home() {
             isAdmin={canViewProfit}
           />
         )}
-
-        {/* MỤC 5: KHÁC (MORE - CHỨNG TỪ, KHÁCH HÀNG, NHÂN VIÊN, CÀI ĐẶT, LỊCH SỬ) */}
-        {currentTab === 'more' && (
-          <MoreView
-            orders={orders}
-            customers={customers}
-            staffList={staffList}
-            activityLogs={activityLogs}
-            settings={settings}
-            currentRole={currentRole}
-            currentStaffId={currentStaff.id}
-            onUpdateStaff={handleUpdateStaff}
-            onSwitchActiveStaff={handleSwitchActiveStaff}
-            onSaveSettings={handleSaveSettings}
-            onSelectCustomerForOrder={handleSelectCustomerForOrder}
-            onOpenCreateOrder={() => {
-              setEditingOrder(null);
-              setInitialCustomerForOrder(null);
-              setIsCreateOrderOpen(true);
-            }}
-            onResetData={handleResetData}
-            onClearAllOrders={handleClearAllOrders}
-          />
-        )}
       </main>
 
       {/* ========================================================= */}

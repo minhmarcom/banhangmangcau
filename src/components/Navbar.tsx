@@ -45,7 +45,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'orders', label: `Đơn Hàng (${ordersCount})`, icon: ShoppingBag },
     { id: 'pricing', label: 'Bảng Giá', icon: Tag },
     { id: 'reports', label: 'Báo Cáo', icon: FileSpreadsheet },
-    { id: 'more', label: 'Khác', icon: MoreHorizontal },
   ];
 
   return (
@@ -116,9 +115,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* Badge Nhân viên */}
               <button
-                onClick={() => onTabChange('more')}
+                onClick={onOpenSettings}
                 className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-all border shadow-2xs ${roleBadge.color}`}
-                title="Tài khoản đang đăng nhập"
+                title="Tài khoản đang đăng nhập & Cài đặt"
               >
                 <span className="truncate max-w-[90px] sm:max-w-none">
                   {currentStaff ? currentStaff.name.split(' ')[0] : 'Admin'}
@@ -205,15 +204,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-[10px] mt-0.5">Bảng giá</span>
           </button>
 
-          {/* Mục 5: Khác */}
+          {/* Mục 4: Báo cáo */}
           <button
-            onClick={() => onTabChange('more')}
+            onClick={() => onTabChange('reports')}
             className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-colors min-w-[50px] ${
-              currentTab === 'more' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
+              currentTab === 'reports' ? 'text-emerald-800 font-bold' : 'text-gray-400 font-medium'
             }`}
           >
-            <MoreHorizontal className={`w-5 h-5 ${currentTab === 'more' ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-            <span className="text-[10px] mt-0.5">Khác</span>
+            <FileSpreadsheet className={`w-5 h-5 ${currentTab === 'reports' ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+            <span className="text-[10px] mt-0.5">Báo cáo</span>
           </button>
         </div>
       </div>
