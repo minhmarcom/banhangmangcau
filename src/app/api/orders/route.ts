@@ -64,13 +64,14 @@ function orderToDb(order: Order): any {
   };
 }
 
-// GET: Lấy toàn bộ đơn hàng từ Supabase PostgreSQL
+// GET: Lấy toàn bộ đơn hàng từ Supabase PostgreSQL (loại bỏ đơn đã xóa)
 export async function GET() {
   try {
     if (supabase) {
       const { data, error } = await supabase
         .from('orders')
         .select('*')
+        .neq('status', 'deleted')
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {

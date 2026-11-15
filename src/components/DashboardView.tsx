@@ -58,6 +58,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Lọc đơn hàng theo thời gian được chọn
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
+      if (order.status === 'deleted') return false;
       const orderDate = new Date(order.createdAt);
       const orderDateStr = orderDate.toISOString().split('T')[0];
 

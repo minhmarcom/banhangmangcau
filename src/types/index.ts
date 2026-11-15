@@ -8,7 +8,8 @@ export type OrderStatus =
   | 'fully_paid'           // Đã thanh toán đủ
   | 'cancelled'            // Đã hủy
   | 'processing'           // Tương thích ngược: Đang chuẩn bị
-  | 'refunded';            // Tương thích ngược: Hoàn tiền
+  | 'refunded'             // Tương thích ngược: Hoàn tiền
+  | 'deleted';             // Đã xóa (loại khỏi mọi báo cáo & doanh thu)
 
 export type PaymentStatus = 
   | 'unpaid'            // Chưa đặt cọc / Chưa thanh toán

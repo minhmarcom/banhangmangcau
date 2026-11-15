@@ -48,6 +48,7 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
   // Lọc dữ liệu đơn hàng
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
+      if (order.status === 'deleted') return false;
       const date = new Date(order.createdAt);
       const m = String(date.getMonth() + 1);
       const y = String(date.getFullYear());

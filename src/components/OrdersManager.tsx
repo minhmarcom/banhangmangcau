@@ -99,6 +99,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   // Lọc tìm kiếm theo Tên khách, Số điện thoại và Mã đơn
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
+      if (order.status === 'deleted') return false;
       const term = searchTerm.toLowerCase();
       const matchSearch =
         !searchTerm ||
