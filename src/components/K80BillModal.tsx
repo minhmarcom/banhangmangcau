@@ -41,6 +41,8 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const [isCapturing, setIsCapturing] = useState(false);
   const [capturedImageUrl, setCapturedImageUrl] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isProvisional, setIsProvisional] = useState<boolean>(true);
+  const [showBankQr, setShowBankQr] = useState<boolean>(true);
   const printContentRef = useRef<HTMLDivElement>(null);
 
   if (!isOpen || !order) return null;
@@ -126,11 +128,12 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   };
 
   const handleShareZalo = () => {
+    const paymentAmount = order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer;
     const text = `🍈 TAYNA - MÃNG CẦU BÀ ĐEN TÂY NINH
 Hotline: ${settings.brandHotline} | Website: ${settings.brandWebsite}
 Trụ sở: ${settings.brandAddress}
 ----------------------------------------
-PHIẾU XÁC NHẬN ĐƠN HÀNG: ${order.orderCode}
+${isProvisional ? '📄 HÓA ĐƠN TẠM TÍNH / BÁO GIÁ' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}: #${order.orderCode}
 👤 Khách hàng: ${order.customer?.name}
 📞 SĐT: ${order.customer?.phone}
 📍 Địa chỉ: ${order.customer?.address || 'Tại vườn / Tự nhận'}
@@ -142,8 +145,16 @@ ${order.items.map((i, idx) => `${idx + 1}. ${i.productName} (${i.packageSpec})\n
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
 - TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
-- Đã thanh toán: ${formatCurrency(totalPaid)}
+- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}
 👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(order.remainingBalance)}
+${showBankQr ? `
+----------------------------------------
+💳 THÔNG TIN CHUYỂN KHOẢN (MBBANK):
+- Ngân hàng: MBBank (Ngân Hàng Quân Đội)
+- Số tài khoản: 90907215521
+- Chủ tài khoản: HO KINH DOANH TAYNA
+- Số tiền cần chuyển: ${formatCurrency(paymentAmount)}
+- Cú pháp CK: TAYNA ${order.orderCode}` : ''}
 
 ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành cảm ơn Quý khách!`;
 
@@ -176,6 +187,47 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Thanh chọn loại hóa đơn: Tạm tính (Báo giá) / Xác nhận đơn */}
+        <div className="bg-emerald-900/10 px-3 sm:px-5 py-2 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setIsProvisional(true);
+                setShowBankQr(true);
+              }}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                isProvisional
+                  ? 'bg-emerald-800 text-white shadow-xs'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
+              }`}
+            >
+              📄 Hóa Đơn Tạm Tính
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsProvisional(false)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                !isProvisional
+                  ? 'bg-emerald-800 text-white shadow-xs'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
+              }`}
+            >
+              🧾 Phiếu Xác Nhận
+            </button>
+          </div>
+
+          <label className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-950 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showBankQr}
+              onChange={(e) => setShowBankQr(e.target.checked)}
+              className="w-3.5 h-3.5 rounded text-emerald-800 focus:ring-emerald-500"
+            />
+            <span className="hidden sm:inline">Hiện QR</span> MBBank
+          </label>
         </div>
 
         {/* Thông báo Toast ngắn khi sao chép / chụp ảnh */}
@@ -233,7 +285,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             {/* 2. TIÊU ĐỀ PHIẾU BÁN HÀNG */}
             <div className="text-center my-2.5">
               <h2 className="text-[13px] font-black uppercase tracking-wider text-emerald-950">
-                PHIẾU XÁC NHẬN ĐƠN HÀNG
+                {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}
               </h2>
               <div className="inline-block mt-0.5 px-2 py-0.5 bg-gray-100 rounded text-[11px] font-mono font-bold text-gray-800 border border-gray-200">
                 MÃ: #{order.orderCode}
@@ -341,6 +393,55 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 <span className="text-[13px]">{formatCurrency(order.remainingBalance)}</span>
               </div>
             </div>
+
+            {/* 6. THÔNG TIN CHUYỂN KHOẢN & MÃ QR MBBANK */}
+            {showBankQr && (
+              <div className="my-2 p-2.5 bg-gradient-to-b from-red-50/50 to-slate-50 rounded-lg border border-red-200/90 text-center">
+                <div className="font-black text-[10.5px] text-red-900 uppercase tracking-tight flex items-center justify-center gap-1 mb-1">
+                  <span>💳 THÔNG TIN CHUYỂN KHOẢN THANH TOÁN</span>
+                </div>
+
+                {/* QR Image */}
+                <div className="flex justify-center my-1">
+                  <div className="p-1 bg-white rounded border border-gray-300 shadow-xs inline-block">
+                    <img
+                      src="/tayna_mb_qr.jpg"
+                      alt="VietQR MBBank TAYNA"
+                      className="w-28 h-auto object-contain mx-auto rounded-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-[10px] space-y-0.5 text-gray-800 leading-snug px-0.5 mt-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500 font-medium">Ngân hàng:</span>
+                    <span className="font-bold text-gray-950">MBBank (Quân Đội)</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Số tài khoản:</span>
+                    <span className="font-black text-emerald-950 font-mono text-[11px] bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
+                      90907215521
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500 font-medium">Chủ tài khoản:</span>
+                    <span className="font-bold text-gray-950">HO KINH DOANH TAYNA</span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-dashed border-gray-300 mt-1">
+                    <span className="text-gray-700 font-semibold">Số tiền cần chuyển:</span>
+                    <span className="font-black text-rose-700 text-[11px]">
+                      {formatCurrency(order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700 font-semibold">Nội dung CK:</span>
+                    <span className="font-black font-mono text-gray-950 bg-amber-100 px-1.5 py-0.5 rounded text-[10px] border border-amber-300">
+                      TAYNA {order.orderCode}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 6. GHI CHÚ NẾU CÓ */}
             {order.notes && (

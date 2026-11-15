@@ -7,9 +7,9 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   brandWebsite: 'mangcaubaden.vn',
   brandHotline: '0979.888.999',
   brandAddress: 'Ninh Sơn, TP. Tây Ninh, Tỉnh Tây Ninh',
-  bankAccountName: 'TAYNA MANG CAU BA DEN',
-  bankAccountNumber: '9999888888',
-  bankName: 'Vietcombank - CN Tây Ninh',
+  bankAccountName: 'HO KINH DOANH TAYNA',
+  bankAccountNumber: '90907215521',
+  bankName: 'MBBank (Ngân Hàng Quân Đội)',
   activeRole: 'admin',
 };
 

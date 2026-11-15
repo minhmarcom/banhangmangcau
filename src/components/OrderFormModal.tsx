@@ -995,7 +995,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       onChange={(e) => setPaymentMethod(e.target.value as any)}
                       className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold"
                     >
-                      <option value="bank_transfer">Chuyển Khoản Ngân Hàng (Vietcombank)</option>
+                      <option value="bank_transfer">Chuyển Khoản (MBBank - HO KINH DOANH TAYNA)</option>
                       <option value="cash">Tiền Mặt</option>
                       <option value="momo">Ví MoMo / ZaloPay</option>
                     </select>

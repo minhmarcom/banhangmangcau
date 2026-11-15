@@ -269,6 +269,45 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           {/* TAB PAYMENTS: Lịch sử đặt cọc & thanh toán */}
           {activeTab === 'payments' && (
             <div className="space-y-4">
+              {/* Box Thông tin tài khoản thụ hưởng MBBank */}
+              <div className="p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-white rounded-lg border border-emerald-200 p-0.5 shrink-0 shadow-xs flex items-center justify-center overflow-hidden">
+                    <img src="/tayna_mb_qr.jpg" alt="QR MBBank" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="text-xs">
+                    <div className="font-bold text-emerald-950 flex items-center gap-1.5">
+                      <span>MBBank (Ngân Hàng Quân Đội)</span>
+                      <span className="text-[10px] bg-emerald-200 text-emerald-900 font-bold px-1.5 py-0.5 rounded">Chính Thức</span>
+                    </div>
+                    <div className="font-black text-sm text-gray-950 font-mono mt-0.5">
+                      90907215521
+                    </div>
+                    <div className="text-[11px] text-gray-600">
+                      Chủ TK: <strong>HO KINH DOANH TAYNA</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText('90907215521');
+                      alert('Đã sao chép STK: 90907215521');
+                    }}
+                    className="px-2.5 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-xs font-bold transition-all shadow-2xs"
+                  >
+                    Sao Chép STK
+                  </button>
+                  <button
+                    onClick={() => onOpenK80Bill(order)}
+                    className="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Xuất Hóa Đơn Tạm Tính
+                  </button>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-bold text-gray-900 text-sm">Các Khoản Đặt Cọc & Thanh Toán</h4>
