@@ -77,15 +77,6 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Nút Xuất Excel Giao Vận */}
-            <button
-              onClick={() => exportSingleOrderShippingExcel(order)}
-              className="px-2.5 sm:px-3 py-1.5 bg-emerald-900/90 hover:bg-emerald-950 text-white text-xs font-bold rounded-lg flex items-center gap-1 transition-colors border border-emerald-600/50"
-              title="Xuất phiếu điều phối giao vận khách hàng ra file Excel"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-300" /> <span className="hidden sm:inline">Excel Giao Vận</span>
-            </button>
-
             <button
               onClick={() => onOpenK80Bill(order)}
               className="px-2.5 sm:px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg flex items-center gap-1 transition-colors shadow-xs"
@@ -148,12 +139,12 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                 </div>
               )}
 
-              {/* Grid Thông tin Khách hàng & Vận chuyển */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2 text-xs">
-                  <h4 className="font-bold text-gray-900 flex items-center gap-1.5 text-sm border-b pb-1.5 border-gray-200">
-                    <User className="w-4 h-4 text-emerald-700" /> Thông Tin Khách Nhận
-                  </h4>
+              {/* Thông tin Khách hàng */}
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2 text-xs">
+                <h4 className="font-bold text-gray-900 flex items-center gap-1.5 text-sm border-b pb-1.5 border-gray-200">
+                  <User className="w-4 h-4 text-emerald-700" /> Thông Tin Khách Hàng
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                   <div className="flex justify-between">
                     <span className="text-gray-500">Tên khách:</span>
                     <span className="font-bold text-gray-900">{order.customer.name}</span>
@@ -162,59 +153,18 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                     <span className="text-gray-500">Số điện thoại:</span>
                     <span className="font-semibold text-gray-900">{order.customer.phone}</span>
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <span className="text-gray-500 block">Địa chỉ:</span>
-                    <span className="text-gray-800 font-medium">{order.customer.address}</span>
+                    <span className="text-gray-800 font-medium">{order.customer.address || 'Tại vườn / Tự nhận'}</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-gray-200">
                     <span className="text-gray-500">Ngày đặt hàng:</span>
                     <span>{formatDateTime(order.createdAt)}</span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between pt-1 border-t border-gray-200">
                     <span className="text-gray-500">Ngày giao dự kiến:</span>
                     <span className="font-bold text-indigo-700">{formatDate(order.expectedDeliveryDate)}</span>
                   </div>
-                </div>
-
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2 text-xs">
-                  <h4 className="font-bold text-gray-900 flex items-center gap-1.5 text-sm border-b pb-1.5 border-gray-200">
-                    <Truck className="w-4 h-4 text-emerald-700" /> Vận Chuyển Đơn Hàng
-                  </h4>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Có vận chuyển:</span>
-                    <span className="font-bold">{order.shipping?.hasShipping ? 'Có' : 'Không (Nhận tại chỗ)'}</span>
-                  </div>
-                  {order.shipping?.hasShipping && (
-                    <>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Bên chịu cước:</span>
-                        <span className="font-bold text-emerald-800">
-                          {order.shipping.payer === 'customer' ? 'Khách hàng thanh toán' : 'TAYNA hỗ trợ cước ship'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Phí ship báo khách:</span>
-                        <span className="font-bold">
-                          {order.shipping.payer === 'customer' ? formatCurrency(order.shipping.customerShippingFee) : '0 đ (Miễn phí)'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Đơn vị vận chuyển:</span>
-                        <span>{order.shipping.carrierName || 'Nhà xe / Shipper'}</span>
-                      </div>
-                      {order.shipping.trackingCode && (
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Mã vận đơn:</span>
-                          <span className="font-mono font-bold">{order.shipping.trackingCode}</span>
-                        </div>
-                      )}
-                      {order.shipping.note && (
-                        <div className="text-[11px] text-gray-500 italic pt-1 border-t border-gray-200">
-                          {order.shipping.note}
-                        </div>
-                      )}
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -262,14 +212,6 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                     <span className="text-gray-600">Tổng tiền hàng:</span>
                     <span className="font-semibold">{formatCurrency(order.totalItemAmount)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Phí vận chuyển khách chịu:</span>
-                    <span className="font-semibold">
-                      {order.shipping?.hasShipping && order.shipping.payer === 'customer'
-                        ? formatCurrency(order.shipping.customerShippingFee)
-                        : '0 đ'}
-                    </span>
-                  </div>
                   <div className="flex justify-between text-sm font-bold text-emerald-950 pt-1 border-t border-emerald-200">
                     <span>Tổng khách phải trả:</span>
                     <span className="text-emerald-800">{formatCurrency(order.totalPayableByCustomer)}</span>
@@ -304,10 +246,6 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                     <div className="flex justify-between text-emerald-400 font-bold pt-1 border-t border-teal-800">
                       <span>= Lợi nhuận gộp:</span>
                       <span>{formatCurrency(order.grossProfit)}</span>
-                    </div>
-                    <div className="flex justify-between text-gray-300">
-                      <span>- Phí ship TAYNA chịu:</span>
-                      <span>{formatCurrency(order.taynaShippingCost)}</span>
                     </div>
                     <div className="flex justify-between text-base font-black text-amber-400 pt-1 border-t border-teal-800">
                       <span>= LỢI NHUẬN RÒNG:</span>

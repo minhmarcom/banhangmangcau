@@ -149,7 +149,6 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
   // 1. TÍNH TOÁN THỐNG KÊ TỔNG QUAN
   const totalOrdersCount = orders.length;
   const totalItemAmountAll = orders.reduce((s, o) => s + (o.totalItemAmount || 0), 0);
-  const totalShippingFeeAll = orders.reduce((s, o) => s + (o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0), 0);
   const totalPayableAll = orders.reduce((s, o) => s + (o.totalPayableByCustomer || 0), 0);
   const totalPaidAll = orders.reduce((s, o) => s + (o.totalPaid || 0), 0);
   const totalDepositAll = orders.reduce((s, o) => s + (o.totalDeposit || 0), 0);
@@ -164,12 +163,10 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ ĐƠN HÀNG XUẤT', 'GIÁ TRỊ THỰC TẾ': `${totalOrdersCount} ĐƠN` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ KIỆN HÀNG (THÙNG/HỘP)', 'GIÁ TRỊ THỰC TẾ': `${totalPackagesAll} KIỆN` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG KHỐI LƯỢNG MÃNG CẦU (KG)', 'GIÁ TRỊ THỰC TẾ': `${totalWeightKgAll} KG` },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN HÀNG BÁN RA (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CƯỚC SHIP THU KHÁCH (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalShippingFeeAll },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH THU TOÀN BỘ ĐƠN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPayableAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH SỐ TIỀN HÀNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN ĐÃ THỰC THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPaidAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN CỌC ĐÃ NHẬN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDepositAll },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CÔNG NỢ / COD CÒN PHẢI THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDebtAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CÔNG NỢ CÒN PHẢI THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDebtAll },
   ];
   const wsSummary = XLSX.utils.json_to_sheet(summaryData);
   wsSummary['!cols'] = [{ wch: 35 }, { wch: 35 }];
@@ -188,12 +185,10 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     'Tổng Số Kiện': o.items.reduce((s, i) => s + (i.quantity || 0), 0),
     'Tổng Khối Lượng (Kg)': o.items.reduce((s, i) => s + (i.totalWeight || 0), 0),
     'Tiền Hàng (VNĐ)': o.totalItemAmount,
-    'Phí Ship Khách Trả (VNĐ)': o.shipping?.hasShipping && o.shipping?.payer === 'customer' ? o.shipping.customerShippingFee : 0,
     'Tổng Phải Thu (VNĐ)': o.totalPayableByCustomer,
     'Đã Thanh Toán/Cọc (VNĐ)': o.totalPaid,
     'Tiền Cọc (VNĐ)': o.totalDeposit,
-    'Còn Nợ / COD (VNĐ)': o.remainingBalance,
-    'Đơn Vị Vận Chuyển': o.shipping?.carrierName || '',
+    'Còn Nợ (VNĐ)': o.remainingBalance,
     'Trạng Thái Đơn': getStatusLabel(o.status),
     'Trạng Thái Thanh Toán': getPaymentLabel(o.paymentStatus),
     'Ghi Chú Đơn': o.notes || '',

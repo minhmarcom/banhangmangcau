@@ -310,18 +310,6 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                     </span>
                   </div>
 
-                  {/* Vận chuyển */}
-                  {order.shipping?.hasShipping && (
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/50">
-                      <span className="flex items-center gap-1">
-                        <Truck className="w-3 h-3 text-slate-400" />
-                        <span>{order.shipping.carrierName || 'Giao vận'}</span>
-                      </span>
-                      <span>
-                        Ship: {order.shipping.payer === 'customer' ? formatCurrency(order.shipping.customerShippingFee) : 'Freeship'}
-                      </span>
-                    </div>
-                  )}
 
                   {/* Cảnh báo công nợ */}
                   {hasDebt && (

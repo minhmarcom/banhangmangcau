@@ -62,12 +62,9 @@ function ensureStorageCleanVersion() {
 export function recalculateOrder(order: Order): Order {
   const totalItemAmount = (order.items || []).reduce((sum, item) => sum + (item.totalPrice || 0), 0);
   
-  // Chi phí ship khách chịu
-  const customerShippingFee = order.shipping?.hasShipping && order.shipping?.payer === 'customer'
-    ? (order.shipping.customerShippingFee || 0)
-    : 0;
-
-  const totalPayableByCustomer = totalItemAmount + customerShippingFee;
+  // Chi phí ship: TAYNA tính khách riêng bên ngoài, không tính vào doanh số & công nợ hệ thống
+  const customerShippingFee = 0;
+  const totalPayableByCustomer = totalItemAmount;
 
   // Tổng tiền đã nhận từ các khoản thanh toán
   const validPayments = order.payments || [];
@@ -108,10 +105,8 @@ export function recalculateOrder(order: Order): Order {
     totalCostAmount = (order.items || []).reduce((sum, item) => sum + (item.totalCostPrice || 0), 0);
   }
 
-  // Phí ship TAYNA chịu
-  const taynaShippingCost = order.shipping?.hasShipping && (order.shipping.payer === 'tayna' || order.shipping.payer === 'free_promo')
-    ? (order.shipping.actualShippingFee || 0)
-    : 0;
+  // Phí ship: Tách riêng ra ngoài hệ thống doanh số
+  const taynaShippingCost = 0;
 
   // Lợi nhuận
   let grossProfit = 0;
@@ -122,7 +117,7 @@ export function recalculateOrder(order: Order): Order {
     netProfit = -(order.otherInternalCosts || 0);
   } else {
     grossProfit = totalItemAmount - totalCostAmount;
-    netProfit = grossProfit - taynaShippingCost - (order.otherInternalCosts || 0);
+    netProfit = grossProfit - (order.otherInternalCosts || 0);
   }
 
   return {

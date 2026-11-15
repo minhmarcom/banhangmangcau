@@ -130,11 +130,10 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
 Hotline: ${settings.brandHotline} | Website: ${settings.brandWebsite}
 Trụ sở: ${settings.brandAddress}
 ----------------------------------------
-PHIẾU XÁC NHẬN ĐƠN HÀNG: ${order.orderCode}
+PHIẾU XÁC NHẬN ĐƠN HÀNG: ${order.orderCode}
 👤 Khách hàng: ${order.customer?.name}
 📞 SĐT: ${order.customer?.phone}
 📍 Địa chỉ: ${order.customer?.address || 'Tại vườn / Tự nhận'}
-🚚 Vận chuyển: ${order.shipping?.carrierName || 'Tự lấy'}
 🗓️ Ngày giao dự kiến: ${formatDate(order.expectedDeliveryDate)}
 
 CHI TIẾT ĐƠN HÀNG:
@@ -142,7 +141,6 @@ ${order.items.map((i, idx) => `${idx + 1}. ${i.productName} (${i.packageSpec})\n
 
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
-- Phí vận chuyển: ${order.shipping?.hasShipping && order.shipping.payer === 'customer' ? formatCurrency(order.shipping.customerShippingFee) : '0 đ (Hỗ trợ ship)'}
 - TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
 - Đã thanh toán: ${formatCurrency(totalPaid)}
 👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(order.remainingBalance)}
@@ -268,16 +266,6 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                   {order.customer?.address || 'Nhận tại vườn / Tự nhận hàng'}
                 </div>
               </div>
-
-              {/* Thông tin vận chuyển nếu có */}
-              {order.shipping?.carrierName && (
-                <div className="pt-0.5 flex items-center justify-between text-[9.5px] text-gray-700 border-t border-gray-200/60">
-                  <span className="text-gray-500">Vận chuyển:</span>
-                  <span className="font-semibold text-gray-900 text-right">
-                    {order.shipping.carrierName} {order.shipping.trackingCode ? `(#${order.shipping.trackingCode})` : ''}
-                  </span>
-                </div>
-              )}
             </div>
 
             {/* 4. CHI TIẾT SẢN PHẨM */}
@@ -320,15 +308,6 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               <div className="flex justify-between text-gray-700">
                 <span>Tổng tiền hàng:</span>
                 <span className="font-semibold text-gray-900">{formatCurrency(order.totalItemAmount)}</span>
-              </div>
-              
-              <div className="flex justify-between text-gray-700">
-                <span>Phí vận chuyển:</span>
-                <span className="font-semibold">
-                  {order.shipping?.hasShipping && order.shipping.payer === 'customer'
-                    ? formatCurrency(order.shipping.customerShippingFee)
-                    : '0 đ (Hỗ trợ ship)'}
-                </span>
               </div>
 
               <div className="flex justify-between text-[11.5px] font-bold text-emerald-950 pt-1 border-t border-gray-200">
@@ -424,18 +403,6 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               <span className="hidden sm:inline">{copied ? 'Đã chép' : 'Gửi Zalo'}</span>
             </button>
 
-            {/* Nút Xuất Excel Giao Vận */}
-            <button
-              onClick={() => {
-                exportSingleOrderShippingExcel(order);
-                showToast('Đã xuất file Excel giao nhận!');
-              }}
-              className="px-3 py-2 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
-              title="Xuất phiếu thông tin giao nhận khách hàng ra file Excel"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-              <span className="hidden sm:inline">Excel Giao Vận</span>
-            </button>
 
             {/* Nút In K80 */}
             <button

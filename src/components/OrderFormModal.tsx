@@ -399,12 +399,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Tính toán tài chính thời gian thực
+  // Tính toán tài chính thời gian thực (vận chuyển tính riêng, không tính vào doanh số & công nợ)
   const totalItemAmount = items.reduce((s, i) => s + (i.totalPrice || 0), 0);
-  const customerShipping = shipping.hasShipping && shipping.payer === 'customer'
-    ? Number(shipping.customerShippingFee || 0)
-    : 0;
-  const totalPayableByCustomer = totalItemAmount + customerShipping;
+  const totalPayableByCustomer = totalItemAmount;
   const remainingBalance = Math.max(0, totalPayableByCustomer - depositAmount);
 
   // Chọn nhanh sản phẩm từ bảng giá
@@ -558,15 +555,23 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       },
       items,
       totalItemAmount,
-      shipping,
-      totalPayableByCustomer,
+      shipping: {
+        hasShipping: false,
+        customerShippingFee: 0,
+        actualShippingFee: 0,
+        payer: 'customer',
+        carrierName: '',
+        trackingCode: '',
+        note: '',
+      },
+      totalPayableByCustomer: totalItemAmount,
       totalPaid: depositAmount,
       totalDeposit: depositAmount,
       remainingBalance,
       status: calculatedStatus,
-      paymentStatus: depositAmount >= totalPayableByCustomer ? 'fully_paid' : depositAmount > 0 ? 'partial_deposit' : 'unpaid',
+      paymentStatus: depositAmount >= totalItemAmount ? 'fully_paid' : depositAmount > 0 ? 'partial_deposit' : 'unpaid',
       totalCostAmount: items.reduce((s, i) => s + (i.totalCostPrice || 0), 0),
-      taynaShippingCost: shipping.hasShipping && (shipping.payer === 'tayna' || shipping.payer === 'free_promo') ? shipping.actualShippingFee : 0,
+      taynaShippingCost: 0,
       otherInternalCosts: editingOrder ? editingOrder.otherInternalCosts : 0,
       grossProfit: 0,
       netProfit: 0,
@@ -584,14 +589,6 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       `${editingOrder ? 'Cập nhật' : 'Tạo mới'} đơn hàng ${finalOrder.orderCode} cho ${finalOrder.customer.name}`,
       finalOrder.id
     );
-
-    if (autoExportExcel) {
-      try {
-        exportSingleOrderShippingExcel(finalOrder);
-      } catch (excelErr) {
-        console.error('Lỗi tự động xuất excel giao vận:', excelErr);
-      }
-    }
 
     resetCleanNewOrder();
     onClose();
@@ -870,9 +867,6 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                           {preset.priceNote}
                         </div>
                       </div>
-                      <div className="text-[9px] text-emerald-200 mt-1 truncate">
-                        {preset.shipPolicy}
-                      </div>
                     </button>
                   ))}
                 </div>
@@ -957,7 +951,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   onClick={() => setCurrentStep(3)}
                   className="px-5 py-2.5 bg-emerald-800 text-white rounded-xl text-xs font-black flex items-center gap-2 hover:bg-emerald-900 active:scale-95 transition-all shadow-sm"
                 >
-                  <span>Tiếp theo: Thanh Toán & Vận Chuyển</span>
+                  <span>Tiếp theo: Thanh Toán</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -965,84 +959,17 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
           )}
 
           {/* ========================================================= */}
-          {/* BƯỚC 3: VẬN CHUYỂN, TIỀN CỌC & TỔNG KẾT TÀI CHÍNH        */}
+          {/* BƯỚC 3: TIỀN CỌC & TỔNG KẾT THANH TOÁN (KHÔNG PHÍ SHIP)  */}
           {/* ========================================================= */}
           {currentStep === 3 && (
             <div className="space-y-3.5 animate-fadeIn">
-              {/* Box Vận Chuyển */}
+              {/* Box Thanh Toán & Trạng Thái Đơn Hàng */}
               <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase text-gray-900 flex items-center gap-1.5">
-                  <Truck className="w-4 h-4 text-emerald-700" /> Vận Chuyển & Giao Hàng
+                  <CreditCard className="w-4 h-4 text-emerald-700" /> Thanh Toán & Trạng Thái Đơn
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="font-semibold text-gray-700 block mb-1">Đơn Vị Vận Chuyển</label>
-                    <select
-                      value={shipping.carrierName}
-                      onChange={(e) => setShipping({ ...shipping, carrierName: e.target.value })}
-                      className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold"
-                    >
-                      <option value="Chành Xe Tô Châu / FUTA Express">Chành Xe Tô Châu / FUTA Express</option>
-                      <option value="Giao Hàng Tiết Kiệm (GHTK)">Giao Hàng Tiết Kiệm (GHTK)</option>
-                      <option value="Viettel Post">Viettel Post</option>
-                      <option value="Xe Tải Nhà TAYNA">Xe Tải Nhà TAYNA (Tây Ninh - HCM)</option>
-                      <option value="Khách Nhận Tại Vườn Bà Đen">Khách Nhận Tại Vườn Bà Đen</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="font-semibold text-gray-700 block mb-1">Bên Chịu Phí Ship</label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShipping({ ...shipping, payer: 'customer' })}
-                        className={`py-1.5 text-[11px] font-bold rounded-lg border transition-all ${
-                          shipping.payer === 'customer'
-                            ? 'bg-amber-100 border-amber-500 text-amber-950'
-                            : 'bg-gray-50 border-gray-200 text-gray-600'
-                        }`}
-                      >
-                        Khách trả
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShipping({ ...shipping, payer: 'free_promo', customerShippingFee: 0 })}
-                        className={`py-1.5 text-[11px] font-bold rounded-lg border transition-all ${
-                          shipping.payer === 'free_promo'
-                            ? 'bg-emerald-100 border-emerald-500 text-emerald-950'
-                            : 'bg-gray-50 border-gray-200 text-gray-600'
-                        }`}
-                      >
-                        Freeship
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShipping({ ...shipping, payer: 'tayna', customerShippingFee: 0 })}
-                        className={`py-1.5 text-[11px] font-bold rounded-lg border transition-all ${
-                          shipping.payer === 'tayna'
-                            ? 'bg-blue-100 border-blue-500 text-blue-950'
-                            : 'bg-gray-50 border-gray-200 text-gray-600'
-                        }`}
-                      >
-                        TAYNA chịu
-                      </button>
-                    </div>
-                  </div>
-
-                  {shipping.payer === 'customer' && (
-                    <div>
-                      <label className="font-semibold text-gray-700 block mb-1">Phí Ship Báo Khách (VNĐ)</label>
-                      <input
-                        type="number"
-                        step={5000}
-                        value={shipping.customerShippingFee}
-                        onChange={(e) => setShipping({ ...shipping, customerShippingFee: Number(e.target.value) })}
-                        className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold text-gray-900"
-                      />
-                    </div>
-                  )}
-
                   <div>
                     <label className="font-semibold text-gray-700 block mb-1">Trạng Thái Đơn Hàng</label>
                     <select
@@ -1053,24 +980,28 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       <option value="pending">Chờ xác nhận</option>
                       <option value="awaiting_deposit">Chờ đặt cọc</option>
                       <option value="deposited">Đã đặt cọc</option>
-                      <option value="awaiting_shipment">Chờ giao (đóng thùng)</option>
+                      <option value="awaiting_shipment">Chờ đóng thùng</option>
                       <option value="shipping">Đang giao</option>
-                      <option value="delivered">Đã giao</option>
+                      <option value="delivered">Đã giao hàng</option>
                       <option value="fully_paid">Đã thanh toán đủ</option>
                       <option value="cancelled">Đã hủy</option>
                     </select>
                   </div>
-                </div>
-              </div>
 
-              {/* Box Tiền Cọc & Thanh Toán */}
-              <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-3">
-                <h4 className="font-bold text-xs uppercase text-gray-900 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-emerald-700" /> Tiền Cọc & Thanh Toán
-                </h4>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Phương Thức Thanh Toán</label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as any)}
+                      className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold"
+                    >
+                      <option value="bank_transfer">Chuyển Khoản Ngân Hàng (Vietcombank)</option>
+                      <option value="cash">Tiền Mặt</option>
+                      <option value="momo">Ví MoMo / ZaloPay</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
                     <label className="font-semibold text-gray-700 block mb-1">
                       Số Tiền Cọc Nhận Trước (VNĐ)
                     </label>
@@ -1087,53 +1018,36 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setDepositAmount(0)}
-                        className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[10px] font-semibold text-gray-600"
+                        className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 rounded-lg text-[11px] font-semibold text-gray-700"
                       >
                         0đ (Chưa cọc)
                       </button>
                       <button
                         type="button"
                         onClick={() => setDepositAmount(Math.round(totalPayableByCustomer * 0.5))}
-                        className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded text-[10px] font-bold border border-amber-200"
+                        className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-[11px] font-bold border border-amber-200"
                       >
                         Cọc 50% ({formatCurrency(Math.round(totalPayableByCustomer * 0.5))})
                       </button>
                       <button
                         type="button"
                         onClick={() => setDepositAmount(totalPayableByCustomer)}
-                        className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded text-[10px] font-bold border border-emerald-200"
+                        className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-lg text-[11px] font-bold border border-emerald-200"
                       >
                         100% (Thu đủ)
                       </button>
                     </div>
                   </div>
-
-                  <div>
-                    <label className="font-semibold text-gray-700 block mb-1">Phương Thức Thanh Toán</label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as any)}
-                      className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold"
-                    >
-                      <option value="bank_transfer">Chuyển Khoản Ngân Hàng (Vietcombank)</option>
-                      <option value="cash">Tiền Mặt (COD hoặc giao nhận)</option>
-                      <option value="momo">Ví Điện Tử (MoMo / ZaloPay)</option>
-                    </select>
-                  </div>
                 </div>
 
-                {/* Tóm tắt tài chính chuẩn: Tiền hàng, Phí ship, Tổng tiền, Tiền cọc, Công nợ */}
-                <div className="p-3 bg-gray-50 rounded-xl space-y-1.5 border border-gray-200 text-xs">
-                  <div className="flex justify-between text-gray-600">
-                    <span>Tổng tiền hàng:</span>
-                    <span className="font-bold">{formatCurrency(totalItemAmount)}</span>
+                {/* Tóm tắt tài chính chuẩn: Tiền hàng, Tổng tiền, Tiền cọc, Công nợ */}
+                <div className="p-3 bg-gray-50 rounded-xl space-y-1.5 border border-gray-200 text-xs mt-2">
+                  <div className="flex justify-between text-gray-700 font-semibold">
+                    <span>Tổng tiền hàng (Doanh số):</span>
+                    <span className="font-black text-gray-950">{formatCurrency(totalItemAmount)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-600">
-                    <span>Phí ship khách chịu:</span>
-                    <span className="font-bold">{formatCurrency(customerShipping)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-900 font-bold text-sm pt-1 border-t border-gray-200">
-                    <span>Tổng khách phải trả:</span>
+                  <div className="flex justify-between text-gray-900 font-black text-sm pt-1 border-t border-gray-200">
+                    <span>Tổng khách thanh toán:</span>
                     <span className="text-emerald-950">{formatCurrency(totalPayableByCustomer)}</span>
                   </div>
                   <div className="flex justify-between text-indigo-700 font-semibold pt-1">
@@ -1145,17 +1059,20 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     <span>{formatCurrency(remainingBalance)}</span>
                   </div>
                 </div>
+              </div>
 
-                {/* Tùy chọn xuất Excel */}
-                <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={autoExportExcel}
-                    onChange={(e) => setAutoExportExcel(e.target.checked)}
-                    className="w-4 h-4 text-emerald-700 rounded"
-                  />
-                  <span>Tự động xuất phiếu Excel giao vận khi lưu đơn hàng</span>
+              {/* Ghi chú đơn hàng */}
+              <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs space-y-1.5">
+                <label className="font-bold text-xs uppercase text-gray-900 block">
+                  Ghi Chú Đơn Hàng
                 </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ghi chú nội bộ cho đơn hàng này..."
+                  className="w-full px-3 py-2 border rounded-lg text-xs bg-gray-50 focus:bg-white"
+                />
               </div>
 
               {/* Điều hướng Bước 3 & Nút Lưu */}
