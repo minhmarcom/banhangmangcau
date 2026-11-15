@@ -64,8 +64,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2.5 cursor-pointer active:scale-95 transition-transform" 
               onClick={() => onTabChange('dashboard')}
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-emerald-800 to-teal-950 text-white flex items-center justify-center font-black text-sm shadow-md ring-2 ring-emerald-600/20">
-                TN
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden shadow-md ring-2 ring-emerald-600/25 shrink-0 bg-emerald-950 flex items-center justify-center">
+                <img src="/avatar.png" alt="TAYNA bán hàng" className="w-full h-full object-cover" />
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5 leading-none">
@@ -74,8 +74,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block shadow-xs animate-pulse" />
                 </div>
-                <span className="text-[10px] text-slate-400 font-semibold hidden sm:block mt-0.5">
-                  Quản Trị Bán Hàng & Nông Sản
+                <span className="text-[10.5px] text-emerald-800 font-bold hidden sm:block mt-0.5">
+                  TAYNA bán hàng
                 </span>
               </div>
             </div>

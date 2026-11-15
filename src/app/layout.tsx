@@ -11,8 +11,31 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Hệ Thống Nội Bộ',
-  description: undefined,
+  title: 'TAYNA bán hàng',
+  description: 'Hệ thống Quản lý Bán hàng & Nông sản TAYNA - Mãng Cầu Bà Đen',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.png', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+  openGraph: {
+    title: 'TAYNA bán hàng',
+    description: 'Hệ thống Quản lý Bán hàng & Nông sản TAYNA - Mãng Cầu Bà Đen',
+    url: 'https://bh.mangcaubaden.vn',
+    siteName: 'TAYNA bán hàng',
+    images: [
+      {
+        url: 'https://bh.mangcaubaden.vn/thumbnail.jpg',
+        width: 1024,
+        height: 1024,
+        alt: 'TAYNA bán hàng - Mãng Cầu Bà Đen',
+      },
+    ],
+    locale: 'vi_VN',
+    type: 'website',
+  },
   robots: {
     index: false,
     follow: false,
@@ -36,6 +59,14 @@ export default function RootLayout({
   return (
     <html lang="vi" className="w-full max-w-full overflow-x-hidden">
       <head>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" href="/favicon.png" type="image/png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <meta property="og:title" content="TAYNA bán hàng" />
+        <meta property="og:description" content="Hệ thống Quản lý Bán hàng & Nông sản TAYNA - Mãng Cầu Bà Đen" />
+        <meta property="og:image" content="https://bh.mangcaubaden.vn/thumbnail.jpg" />
+        <meta property="og:image:width" content="1024" />
+        <meta property="og:image:height" content="1024" />
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
         <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
         <meta name="format-detection" content="telephone=no" />
