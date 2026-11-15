@@ -34,7 +34,8 @@ import {
   resetToDemoData,
   clearAllOrders,
   resetOrdersOnly,
-  recalculateOrder
+  recalculateOrder,
+  syncOrdersFromServer
 } from '@/lib/storage';
 
 import { Navbar } from '@/components/Navbar';
@@ -99,6 +100,12 @@ export default function Home() {
     setStaffList(loadedStaff);
     setActivityLogs(getStoredActivityLogs());
     setCustomers(getStoredCustomers(loadedOrders));
+
+    // Đồng bộ tức thời với máy chủ đám mây để Mobile và PC luôn khớp chính xác dữ liệu
+    syncOrdersFromServer().then((syncedOrders) => {
+      setOrders(syncedOrders);
+      setCustomers(extractCustomersFromOrders(syncedOrders));
+    });
 
     // Kiểm tra phiên đăng nhập đã lưu
     if (typeof window !== 'undefined') {

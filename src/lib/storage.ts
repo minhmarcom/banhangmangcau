@@ -19,16 +19,42 @@ import {
   DEFAULT_ACTIVITY_LOGS
 } from './constants';
 
+const STORAGE_VERSION = 'tayna_v2_clean_sync_2026';
+
 const STORAGE_KEYS = {
-  ORDERS: 'tayna_orders_v1',
-  PRICING_TIERS: 'tayna_pricing_tiers_v1',
-  PRICING_HISTORY: 'tayna_pricing_history_v1',
-  SETTINGS: 'tayna_settings_v1',
-  DOCUMENTS: 'tayna_documents_v1',
-  STAFF: 'tayna_staff_v1',
-  ACTIVITY_LOGS: 'tayna_activity_logs_v1',
-  CUSTOMERS: 'tayna_customers_v1',
+  VERSION: 'tayna_version_tag',
+  ORDERS: 'tayna_orders_v2',
+  PRICING_TIERS: 'tayna_pricing_tiers_v2',
+  PRICING_HISTORY: 'tayna_pricing_history_v2',
+  SETTINGS: 'tayna_settings_v2',
+  DOCUMENTS: 'tayna_documents_v2',
+  STAFF: 'tayna_staff_v2',
+  ACTIVITY_LOGS: 'tayna_activity_logs_v2',
+  CUSTOMERS: 'tayna_customers_v2',
 };
+
+// Tự động xóa sạch bộ nhớ tạm cũ (v1) trên điện thoại và máy tính để đồng bộ dữ liệu chuẩn xác
+function ensureStorageCleanVersion() {
+  if (typeof window === 'undefined') return;
+  try {
+    const currentVer = localStorage.getItem(STORAGE_KEYS.VERSION);
+    if (currentVer !== STORAGE_VERSION) {
+      // Dọn sạch rác cache của bản cũ trên điện thoại
+      localStorage.removeItem('tayna_orders_v1');
+      localStorage.removeItem('tayna_orders_v2');
+      localStorage.removeItem('tayna_pricing_tiers_v1');
+      localStorage.removeItem('tayna_customers_v1');
+      localStorage.removeItem('tayna_activity_logs_v1');
+      localStorage.removeItem('tayna_documents_v1');
+      
+      // Đặt mặc định 0 đơn hàng
+      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.VERSION, STORAGE_VERSION);
+    }
+  } catch (e) {
+    // ignore
+  }
+}
 
 // =========================================================
 // 1. HÀM TÍNH TOÁN TÀI CHÍNH TỰ ĐỘNG CHUẨN XÁC
@@ -119,18 +145,19 @@ export function recalculateOrder(order: Order): Order {
 // 2. ORDERS STORAGE
 // =========================================================
 export function getStoredOrders(): Order[] {
-  if (typeof window === 'undefined') return INITIAL_ORDERS;
+  if (typeof window === 'undefined') return [];
+  ensureStorageCleanVersion();
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.ORDERS);
     if (!raw) {
-      saveOrders(INITIAL_ORDERS);
-      return INITIAL_ORDERS;
+      saveOrders([]);
+      return [];
     }
     const orders: Order[] = JSON.parse(raw);
     return orders.map(recalculateOrder);
   } catch (err) {
     console.error('Error reading orders from localStorage', err);
-    return INITIAL_ORDERS;
+    return [];
   }
 }
 
@@ -138,9 +165,35 @@ export function saveOrders(orders: Order[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+    // Đẩy lên máy chủ ngay lập tức để đồng bộ tức thời với Mobile và PC
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orders }),
+    }).catch(() => {});
   } catch (err) {
     console.error('Error saving orders to localStorage', err);
   }
+}
+
+// Đồng bộ danh sách đơn hàng thực tế từ máy chủ (để mọi thiết bị PC/Mobile cùng 1 dữ liệu)
+export async function syncOrdersFromServer(): Promise<Order[]> {
+  if (typeof window === 'undefined') return [];
+  ensureStorageCleanVersion();
+  try {
+    const res = await fetch('/api/orders');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.orders)) {
+        const mapped = data.orders.map(recalculateOrder);
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(mapped));
+        return mapped;
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi kết nối máy chủ đồng bộ, dùng dữ liệu nội bộ thiết bị', err);
+  }
+  return getStoredOrders();
 }
 
 // =========================================================
