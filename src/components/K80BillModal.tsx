@@ -135,8 +135,7 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   };
 
   const handleShareZalo = () => {
-    const text = `🍈 TAYNA - MÃNG CẦU BÀ ĐEN TÂY NINH
-Hotline: ${settings.brandHotline} | Website: ${settings.brandWebsite}
+    const text = `🍈 TAYNA – MÃNG CẦU BÀ ĐEN
 ----------------------------------------
 ${isProvisional ? '📄 HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}: #${order.orderCode}
 👤 Khách hàng: ${order.customer?.name}
@@ -284,29 +283,11 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 color: '#047857', 
                 fontWeight: '600', 
                 fontStyle: 'italic',
-                margin: '0 0 6px 0',
+                margin: '0',
                 lineHeight: '1.4'
               }}>
                 {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
               </p>
-              <div style={{ 
-                fontSize: '11px', 
-                color: '#475569', 
-                lineHeight: '1.5',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '2px'
-              }}>
-                <div>
-                  Hotline: <strong style={{ color: '#0f172a', fontWeight: '800' }}>{settings.brandHotline}</strong>
-                  {settings.brandWebsite && <span> • {settings.brandWebsite}</span>}
-                </div>
-                {settings.brandAddress && (
-                  <div style={{ fontSize: '10.5px', color: '#64748b' }}>
-                    {settings.brandAddress}
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN */}
