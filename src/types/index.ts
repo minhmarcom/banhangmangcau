@@ -1,0 +1,217 @@
+export type OrderStatus = 
+  | 'pending'              // Chờ xác nhận
+  | 'awaiting_deposit'     // Chờ đặt cọc
+  | 'deposited'            // Đã đặt cọc
+  | 'awaiting_shipment'    // Chờ giao (đang đóng thùng)
+  | 'shipping'             // Đang giao
+  | 'delivered'            // Đã giao
+  | 'fully_paid'           // Đã thanh toán đủ
+  | 'cancelled'            // Đã hủy
+  | 'processing'           // Tương thích ngược: Đang chuẩn bị
+  | 'refunded';            // Tương thích ngược: Hoàn tiền
+
+export type PaymentStatus = 
+  | 'unpaid'            // Chưa đặt cọc / Chưa thanh toán
+  | 'partial_deposit'   // Đã cọc một phần
+  | 'partial_paid'      // Đã thanh toán một phần
+  | 'fully_paid'        // Đã thanh toán đủ
+  | 'refunded';         // Hoàn tiền
+
+export type ShippingPayer = 'customer' | 'tayna' | 'free_promo';
+
+export type UserRole = 'owner' | 'manager' | 'sales' | 'delivery' | 'accountant';
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+  lastLogin?: string;
+  pinCode?: string;          // Mã PIN đăng nhập nhanh hoặc mật khẩu
+  mfaEnabled?: boolean;      // Xác thực 2 bước
+  mfaPin?: string;           // Mã xác thực cấp 2
+  canViewCost: boolean;      // Quyền xem giá vốn
+  canViewProfit: boolean;    // Quyền xem lợi nhuận
+  canDeleteOrders: boolean;  // Quyền xoá đơn
+}
+
+export interface ActivityLog {
+  id: string;
+  timestamp: string;
+  staffName: string;
+  staffRole: UserRole;
+  action: string;            // 'create_order' | 'update_order' | 'delete_order' | 'confirm_payment' | 'update_price' | 'update_staff' | 'backup_export' | 'backup_restore'
+  entityType: 'order' | 'payment' | 'htx' | 'pricing' | 'staff' | 'system';
+  entityId?: string;
+  description: string;
+  ipOrDevice?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  productName: string;            // Ví dụ: Mãng Cầu Bà Đen Loại 1
+  productType: 'loai_1' | 'loai_2' | 'loai_3' | 'gift_box' | 'other';
+  packageSpec: string;            // Ví dụ: Thùng 5kg, Thùng 15kg, Thùng 60kg, Hộp quà tặng
+  quantity: number;               // Số thùng hoặc số hộp
+  weightPerUnit: number;          // kg mỗi thùng hoặc 1 đối với hộp
+  totalWeight: number;            // kg hoặc hộp
+  unitPrice: number;              // Đơn giá bán (VNĐ/kg hoặc VNĐ/hộp)
+  totalPrice: number;             // Thành tiền bán
+  costPricePerUnit?: number;      // Đơn giá nhập dự kiến hoặc thực tế (VNĐ/kg)
+  totalCostPrice?: number;        // Tổng giá vốn của item
+}
+
+export interface PaymentTransaction {
+  id: string;
+  orderId: string;
+  date: string;                   // ISO date string
+  amount: number;
+  paymentMethod: 'bank_transfer' | 'cash' | 'momo' | 'other';
+  content?: string;               // Nội dung chuyển khoản
+  transactionCode?: string;       // Mã giao dịch ngân hàng
+  payerName?: string;             // Tên người chuyển
+  bankName?: string;              // Ngân hàng
+  receiptImageUrl?: string;       // Ảnh chứng từ chuyển khoản
+  verified: boolean;              // Đã người dùng xác nhận hay chưa
+  note?: string;
+  isDeposit: boolean;             // Là tiền cọc hay thanh toán đợt sau
+}
+
+export interface HTXDeliverySlip {
+  id: string;
+  orderId?: string;               // Đơn hàng liên kết
+  slipCode: string;               // Số phiếu giao hàng HTX
+  supplierName: string;           // Tên nhà cung cấp (vd: HTX NN Mãng Cầu Thạnh Tân)
+  deliveryDate: string;           // Ngày giao
+  receiverName: string;           // Khách nhận / Người nhận
+  productName: string;            // Tên sản phẩm
+  quantityKg: number;             // Số lượng kg thực tế
+  costPricePerKg: number;         // Đơn giá nhập thực tế (VNĐ/kg)
+  totalCost: number;              // Tổng tiền nhập thực tế (VNĐ)
+  note?: string;
+  slipImageUrl?: string;          // Ảnh phiếu HTX
+  verified: boolean;              // Đã duyệt
+  varianceNote?: string;          // Ghi chú chênh lệch nếu có
+}
+
+export interface ShippingInfo {
+  hasShipping: boolean;
+  customerShippingFee: number;    // Phí ship báo khách thu
+  actualShippingFee: number;      // Phí ship thực tế trả cho đơn vị vận chuyển
+  payer: ShippingPayer;           // Bên chịu phí: 'customer' | 'tayna' | 'free_promo'
+  carrierName?: string;           // Đơn vị vận chuyển (Viettel Post, GHTK, Xe Tây Ninh, FUTA, Tô Châu...)
+  trackingCode?: string;
+  note?: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  province?: string;
+  district?: string;
+  totalOrders: number;
+  totalSpent: number;
+  debtAmount?: number;
+  notes?: string;
+  lastOrderDate?: string;
+}
+
+export interface Order {
+  id: string;
+  orderCode: string;              // Mã đơn hàng tự động: TAYNA-YYMMDD-XXX
+  createdAt: string;              // Ngày đặt
+  expectedDeliveryDate: string;   // Ngày giao dự kiến
+  deliveredDate?: string;         // Ngày giao thực tế
+
+  customer: {
+    id?: string;
+    name: string;
+    phone: string;
+    address: string;
+  };
+
+  items: OrderItem[];
+  totalItemAmount: number;        // Tổng tiền hàng
+
+  shipping: ShippingInfo;
+
+  // Tổng hợp tài chính
+  totalPayableByCustomer: number; // Tổng khách phải trả = totalItemAmount + (shipping.payer === 'customer' ? customerShippingFee : 0)
+  totalPaid: number;              // Tổng tiền đã thanh toán (gồm cả cọc)
+  totalDeposit: number;           // Tiền cọc
+  remainingBalance: number;       // Còn phải thu = totalPayableByCustomer - totalPaid
+
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+
+  // Dữ liệu nội bộ (tuyệt đối không lộ ra bill khách)
+  totalCostAmount: number;        // Tổng giá vốn nhập từ HTX
+  taynaShippingCost: number;      // Phí ship TAYNA chịu
+  otherInternalCosts: number;     // Chi phí phát sinh khác
+  grossProfit: number;            // Lợi nhuận gộp
+  netProfit: number;              // Lợi nhuận sau chi phí
+
+  // Chứng từ & liên kết
+  payments: PaymentTransaction[];
+  htxSlips: HTXDeliverySlip[];
+  notes?: string;
+  createdBy?: string;             // Nhân viên tạo đơn
+}
+
+export interface PricingTier {
+  id: string;
+  productType: 'loai_1' | 'loai_2' | 'loai_3' | 'gift_box';
+  productName: string;
+  packageSpec: string;
+  minQuantity: number;            // Số lượng tối thiểu (thùng hoặc hộp)
+  unit: 'kg' | 'box' | 'barrel';
+  price: number;                  // Giá bán (VNĐ)
+  shippingSupportNote: string;    // Điều kiện hỗ trợ ship (vd: Freeship Tây Ninh, Hỗ trợ phí ship)
+  defaultCostPrice: number;       // Giá vốn ước tính nội bộ
+}
+
+export interface PricingHistory {
+  id: string;
+  timestamp: string;
+  productName: string;
+  oldPrice: number;
+  newPrice: number;
+  updatedBy: string;
+  reason: string;
+}
+
+export interface SystemSettings {
+  brandName: string;
+  brandTagline: string;
+  brandWebsite: string;
+  brandHotline: string;
+  brandAddress: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
+  bankName: string;
+  qrCodeUrl?: string;
+  openAiApiKey?: string;
+  geminiApiKey?: string;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  activeRole: 'admin' | 'staff' | UserRole; // Hỗ trợ vai trò nâng cao
+  currentStaffId?: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  customerName: string;
+  type: 'deposit_receipt' | 'payment_receipt' | 'htx_slip' | 'delivery_proof' | 'other';
+  title: string;
+  imageUrl: string;
+  uploadedAt: string;
+  amount?: number;
+  verified: boolean;
+}

@@ -1,0 +1,419 @@
+import { 
+  Order, 
+  PricingTier, 
+  PricingHistory, 
+  SystemSettings, 
+  PaymentTransaction, 
+  HTXDeliverySlip, 
+  DocumentItem,
+  StaffMember,
+  ActivityLog,
+  Customer,
+  UserRole
+} from '@/types';
+import { 
+  DEFAULT_SETTINGS, 
+  DEFAULT_PRICING_TIERS, 
+  INITIAL_ORDERS,
+  DEFAULT_STAFF_MEMBERS,
+  DEFAULT_ACTIVITY_LOGS
+} from './constants';
+
+const STORAGE_KEYS = {
+  ORDERS: 'tayna_orders_v1',
+  PRICING_TIERS: 'tayna_pricing_tiers_v1',
+  PRICING_HISTORY: 'tayna_pricing_history_v1',
+  SETTINGS: 'tayna_settings_v1',
+  DOCUMENTS: 'tayna_documents_v1',
+  STAFF: 'tayna_staff_v1',
+  ACTIVITY_LOGS: 'tayna_activity_logs_v1',
+  CUSTOMERS: 'tayna_customers_v1',
+};
+
+// =========================================================
+// 1. HÀM TÍNH TOÁN TÀI CHÍNH TỰ ĐỘNG CHUẨN XÁC
+// =========================================================
+export function recalculateOrder(order: Order): Order {
+  const totalItemAmount = (order.items || []).reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+  
+  // Chi phí ship khách chịu
+  const customerShippingFee = order.shipping?.hasShipping && order.shipping?.payer === 'customer'
+    ? (order.shipping.customerShippingFee || 0)
+    : 0;
+
+  const totalPayableByCustomer = totalItemAmount + customerShippingFee;
+
+  // Tổng tiền đã nhận từ các khoản thanh toán
+  const validPayments = order.payments || [];
+  const totalPaid = validPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+  const totalDeposit = validPayments
+    .filter(p => p.isDeposit)
+    .reduce((sum, p) => sum + (p.amount || 0), 0);
+
+  const remainingBalance = Math.max(0, totalPayableByCustomer - totalPaid);
+
+  // Xác định trạng thái thanh toán
+  let paymentStatus = order.paymentStatus;
+  if (order.status === 'refunded' || totalPaid < 0) {
+    paymentStatus = 'refunded';
+  } else if (totalPaid >= totalPayableByCustomer && totalPayableByCustomer > 0) {
+    paymentStatus = 'fully_paid';
+  } else if (totalPaid > 0) {
+    if (totalDeposit > 0 && totalPaid === totalDeposit) {
+      paymentStatus = 'partial_deposit';
+    } else {
+      paymentStatus = 'partial_paid';
+    }
+  } else {
+    paymentStatus = 'unpaid';
+  }
+
+  // Tự động đồng bộ trạng thái đơn hàng nếu đã giao và đã trả đủ
+  let status = order.status;
+  if (status === 'delivered' && paymentStatus === 'fully_paid') {
+    // Giữ hoặc cho phép hiển thị là đã thanh toán đủ
+  }
+
+  // Tính giá vốn từ các phiếu HTX nếu có, hoặc từ costPrice của từng item
+  let totalCostAmount = 0;
+  if (order.htxSlips && order.htxSlips.length > 0) {
+    totalCostAmount = order.htxSlips.reduce((sum, slip) => sum + (slip.totalCost || 0), 0);
+  } else {
+    totalCostAmount = (order.items || []).reduce((sum, item) => sum + (item.totalCostPrice || 0), 0);
+  }
+
+  // Phí ship TAYNA chịu
+  const taynaShippingCost = order.shipping?.hasShipping && (order.shipping.payer === 'tayna' || order.shipping.payer === 'free_promo')
+    ? (order.shipping.actualShippingFee || 0)
+    : 0;
+
+  // Lợi nhuận
+  let grossProfit = 0;
+  let netProfit = 0;
+
+  if (status === 'cancelled' || status === 'refunded') {
+    grossProfit = 0;
+    netProfit = -(order.otherInternalCosts || 0);
+  } else {
+    grossProfit = totalItemAmount - totalCostAmount;
+    netProfit = grossProfit - taynaShippingCost - (order.otherInternalCosts || 0);
+  }
+
+  return {
+    ...order,
+    status,
+    totalItemAmount,
+    totalPayableByCustomer,
+    totalPaid,
+    totalDeposit,
+    remainingBalance,
+    paymentStatus,
+    totalCostAmount,
+    taynaShippingCost,
+    grossProfit,
+    netProfit,
+  };
+}
+
+// =========================================================
+// 2. ORDERS STORAGE
+// =========================================================
+export function getStoredOrders(): Order[] {
+  if (typeof window === 'undefined') return INITIAL_ORDERS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ORDERS);
+    if (!raw) {
+      saveOrders(INITIAL_ORDERS);
+      return INITIAL_ORDERS;
+    }
+    const orders: Order[] = JSON.parse(raw);
+    return orders.map(recalculateOrder);
+  } catch (err) {
+    console.error('Error reading orders from localStorage', err);
+    return INITIAL_ORDERS;
+  }
+}
+
+export function saveOrders(orders: Order[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+  } catch (err) {
+    console.error('Error saving orders to localStorage', err);
+  }
+}
+
+// =========================================================
+// 3. PRICING TIERS & HISTORY STORAGE
+// =========================================================
+export function getStoredPricingTiers(): PricingTier[] {
+  if (typeof window === 'undefined') return DEFAULT_PRICING_TIERS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.PRICING_TIERS);
+    if (!raw) {
+      savePricingTiers(DEFAULT_PRICING_TIERS);
+      return DEFAULT_PRICING_TIERS;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length < DEFAULT_PRICING_TIERS.length) {
+      savePricingTiers(DEFAULT_PRICING_TIERS);
+      return DEFAULT_PRICING_TIERS;
+    }
+    return parsed;
+  } catch {
+    return DEFAULT_PRICING_TIERS;
+  }
+}
+
+export function savePricingTiers(tiers: PricingTier[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.PRICING_TIERS, JSON.stringify(tiers));
+}
+
+export function getStoredPricingHistory(): PricingHistory[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.PRICING_HISTORY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePricingHistory(history: PricingHistory[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.PRICING_HISTORY, JSON.stringify(history));
+}
+
+// =========================================================
+// 4. SYSTEM SETTINGS STORAGE
+// =========================================================
+export function getStoredSettings(): SystemSettings {
+  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    if (!raw) {
+      saveSettings(DEFAULT_SETTINGS);
+      return DEFAULT_SETTINGS;
+    }
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(settings: SystemSettings): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+}
+
+// =========================================================
+// 5. STAFF & ROLES STORAGE (PHÂN QUYỀN)
+// =========================================================
+export function getStoredStaff(): StaffMember[] {
+  if (typeof window === 'undefined') return DEFAULT_STAFF_MEMBERS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.STAFF);
+    if (!raw) {
+      saveStaff(DEFAULT_STAFF_MEMBERS);
+      return DEFAULT_STAFF_MEMBERS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_STAFF_MEMBERS;
+  } catch {
+    return DEFAULT_STAFF_MEMBERS;
+  }
+}
+
+export function saveStaff(staff: StaffMember[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staff));
+}
+
+export function getCurrentStaff(): StaffMember {
+  const staffList = getStoredStaff();
+  const settings = getStoredSettings();
+  const found = staffList.find(s => s.id === settings.currentStaffId);
+  if (found) return found;
+
+  // Fallback theo activeRole
+  const roleMatch = staffList.find(s => s.role === settings.activeRole);
+  if (roleMatch) return roleMatch;
+
+  return staffList[0] || DEFAULT_STAFF_MEMBERS[0];
+}
+
+// =========================================================
+// 6. ACTIVITY LOGS (LỊCH SỬ HOẠT ĐỘNG & AUDIT)
+// =========================================================
+export function getStoredActivityLogs(): ActivityLog[] {
+  if (typeof window === 'undefined') return DEFAULT_ACTIVITY_LOGS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ACTIVITY_LOGS);
+    if (!raw) {
+      saveActivityLogs(DEFAULT_ACTIVITY_LOGS);
+      return DEFAULT_ACTIVITY_LOGS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_ACTIVITY_LOGS;
+  } catch {
+    return DEFAULT_ACTIVITY_LOGS;
+  }
+}
+
+export function saveActivityLogs(logs: ActivityLog[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.ACTIVITY_LOGS, JSON.stringify(logs.slice(0, 200))); // Lưu tối đa 200 logs
+}
+
+export function logActivity(
+  action: string, 
+  entityType: 'order' | 'payment' | 'htx' | 'pricing' | 'staff' | 'system',
+  description: string,
+  entityId?: string
+): void {
+  const currentStaff = getCurrentStaff();
+  const newLog: ActivityLog = {
+    id: 'log-' + Date.now(),
+    timestamp: new Date().toISOString(),
+    staffName: currentStaff.name,
+    staffRole: currentStaff.role,
+    action,
+    entityType,
+    entityId,
+    description,
+    ipOrDevice: typeof navigator !== 'undefined' ? (navigator.userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop Browser') : 'Unknown',
+  };
+
+  const currentLogs = getStoredActivityLogs();
+  saveActivityLogs([newLog, ...currentLogs]);
+}
+
+// =========================================================
+// 7. CUSTOMERS CRM STORAGE (TRÍCH XUẤT TỪ ĐƠN HÀNG)
+// =========================================================
+export function extractCustomersFromOrders(orders: Order[]): Customer[] {
+  const customerMap = new Map<string, Customer>();
+
+  orders.forEach(order => {
+    const phone = (order.customer.phone || '').trim();
+    if (!phone) return;
+
+    const existing = customerMap.get(phone);
+    const orderTotal = order.totalPayableByCustomer || 0;
+    const orderDebt = order.remainingBalance || 0;
+
+    if (existing) {
+      existing.totalOrders += 1;
+      existing.totalSpent += orderTotal;
+      existing.debtAmount = (existing.debtAmount || 0) + orderDebt;
+      if (!existing.address && order.customer.address) existing.address = order.customer.address;
+      if (new Date(order.createdAt) > new Date(existing.lastOrderDate || '2000-01-01')) {
+        existing.lastOrderDate = order.createdAt;
+      }
+    } else {
+      customerMap.set(phone, {
+        id: 'cust-' + phone.replace(/\D/g, ''),
+        name: order.customer.name,
+        phone,
+        address: order.customer.address,
+        totalOrders: 1,
+        totalSpent: orderTotal,
+        debtAmount: orderDebt,
+        lastOrderDate: order.createdAt,
+      });
+    }
+  });
+
+  return Array.from(customerMap.values()).sort((a, b) => b.totalSpent - a.totalSpent);
+}
+
+export function getStoredCustomers(orders?: Order[]): Customer[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOMERS);
+    if (raw) {
+      return JSON.parse(raw);
+    }
+    const currentOrders = orders || getStoredOrders();
+    const extracted = extractCustomersFromOrders(currentOrders);
+    saveCustomers(extracted);
+    return extracted;
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomers(customers: Customer[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
+}
+
+// =========================================================
+// 8. SAO LƯU & PHỤC HỒI DỮ LIỆU TOÀN HỆ THỐNG (BACKUP & RESTORE)
+// =========================================================
+export function exportSystemBackupJSON(): string {
+  const backup = {
+    version: '1.0.0',
+    exportDate: new Date().toISOString(),
+    brand: 'TAYNA',
+    orders: getStoredOrders(),
+    pricingTiers: getStoredPricingTiers(),
+    pricingHistory: getStoredPricingHistory(),
+    settings: getStoredSettings(),
+    staff: getStoredStaff(),
+    activityLogs: getStoredActivityLogs(),
+    customers: getStoredCustomers(),
+  };
+
+  logActivity('backup_export', 'system', 'Xuất bản sao lưu dữ liệu toàn hệ thống ra file JSON');
+  return JSON.stringify(backup, null, 2);
+}
+
+export function restoreSystemBackupJSON(jsonString: string): { success: boolean; message: string } {
+  try {
+    const data = JSON.parse(jsonString);
+    if (!data.orders || !Array.isArray(data.orders)) {
+      return { success: false, message: 'File sao lưu không hợp lệ (thiếu mảng orders).' };
+    }
+
+    if (data.orders) saveOrders(data.orders);
+    if (data.pricingTiers) savePricingTiers(data.pricingTiers);
+    if (data.pricingHistory) savePricingHistory(data.pricingHistory);
+    if (data.settings) saveSettings(data.settings);
+    if (data.staff) saveStaff(data.staff);
+    if (data.activityLogs) saveActivityLogs(data.activityLogs);
+    if (data.customers) saveCustomers(data.customers);
+
+    logActivity('backup_restore', 'system', `Phục hồi hệ thống từ bản sao lưu ngày ${data.exportDate || 'N/A'}`);
+    return { success: true, message: 'Phục hồi toàn bộ dữ liệu thành công!' };
+  } catch (err: any) {
+    return { success: false, message: `Lỗi đọc file sao lưu: ${err.message}` };
+  }
+}
+
+// =========================================================
+// 9. CÁC HÀM TIỆN ÍCH DỮ LIỆU
+// =========================================================
+export function resetToDemoData(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(INITIAL_ORDERS));
+  localStorage.setItem(STORAGE_KEYS.PRICING_TIERS, JSON.stringify(DEFAULT_PRICING_TIERS));
+  localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
+  localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(DEFAULT_STAFF_MEMBERS));
+  localStorage.setItem(STORAGE_KEYS.ACTIVITY_LOGS, JSON.stringify(DEFAULT_ACTIVITY_LOGS));
+  localStorage.removeItem(STORAGE_KEYS.PRICING_HISTORY);
+  logActivity('system_reset', 'system', 'Khôi phục toàn bộ hệ thống về dữ liệu mẫu ban đầu');
+}
+
+export function clearAllOrders(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
+  logActivity('delete_all_orders', 'order', 'Đã xoá sạch toàn bộ đơn hàng trong danh sách');
+}
+
+export function resetOrdersOnly(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(INITIAL_ORDERS));
+  logActivity('reset_orders', 'order', 'Đặt lại danh sách đơn hàng về mặc định ban đầu');
+}
