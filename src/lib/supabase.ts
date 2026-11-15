@@ -1,15 +1,16 @@
 import { createClient } from '@supabase/supabase-js';
 
 const KNOWN_VALID_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBub2prZ3VoZW53enV0a293Y2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MDc1NDcsImV4cCI6MjExMDI4MzU0N30.Tb7C37rtrVjENng5GQ84uXcsdb_DNqPj474rngpfVcs';
+const KNOWN_VALID_URL = 'https://pnojkguhenwzutkowcic.supabase.co';
 
-const supabaseUrl = (
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 
-  'https://pnojkguhenwzutkowcic.supabase.co'
-).trim();
+const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const supabaseUrl = (envUrl && envUrl.includes('pnojkguhenwzutkowcic'))
+  ? envUrl
+  : KNOWN_VALID_URL;
 
 // Ưu tiên key chuẩn xác đã được cấp quyền trực tiếp trên Supabase
 const envKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-const supabaseAnonKey = (envKey && envKey.length > 50 && !envKey.includes('1794651095')) 
+const supabaseAnonKey = (envKey && envKey.includes('Tb7C37rtrVjENng5GQ84uXcsdb_DNqPj474rngpfVcs')) 
   ? envKey 
   : KNOWN_VALID_KEY;
 

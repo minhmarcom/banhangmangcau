@@ -79,7 +79,13 @@ export async function GET() {
       }
       if (error) {
         console.error('Supabase query error', error);
-        return NextResponse.json({ success: false, error: error.message, details: error, source: 'supabase_error' });
+        return NextResponse.json({ 
+          success: false, 
+          error: error.message, 
+          details: error, 
+          source: 'supabase_error',
+          supabaseUrlEnv: process.env.NEXT_PUBLIC_SUPABASE_URL || 'using_fallback',
+        });
       }
     } else {
       return NextResponse.json({ success: false, error: 'supabase client is null', source: 'supabase_null' });
