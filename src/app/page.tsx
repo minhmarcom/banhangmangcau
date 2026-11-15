@@ -94,6 +94,46 @@ export default function Home() {
   const [selectedOrderForHTX, setSelectedOrderForHTX] = useState<Order | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
+  // Ánh xạ giữa tab và URL path (Chuẩn Route URL chuyên nghiệp)
+  const tabToPath: Record<string, string> = {
+    dashboard: '/tong-quan',
+    orders: '/don-hang',
+    pricing: '/bang-gia',
+    reports: '/bao-cao',
+  };
+
+  const pathToTab: Record<string, string> = {
+    '/tong-quan': 'dashboard',
+    '/don-hang': 'orders',
+    '/bang-gia': 'pricing',
+    '/bao-cao': 'reports',
+    '/': 'dashboard',
+  };
+
+  const handleTabChange = (newTab: string) => {
+    setCurrentTab(newTab);
+    if (typeof window !== 'undefined') {
+      const newPath = tabToPath[newTab] || '/';
+      window.history.pushState({ tab: newTab }, '', newPath);
+    }
+  };
+
+  const handleSelectOrderForDetail = (order: Order | null) => {
+    setSelectedOrderForDetail(order);
+    if (typeof window !== 'undefined') {
+      if (order) {
+        window.history.pushState(
+          { orderId: order.id },
+          '',
+          `/don-hang?ma=${order.orderCode}`
+        );
+      } else {
+        const currentPath = tabToPath[currentTab] || '/don-hang';
+        window.history.pushState({}, '', currentPath);
+      }
+    }
+  };
+
   // Load data on client mount and check login session
   useEffect(() => {
     setIsClient(true);
@@ -107,10 +147,68 @@ export default function Home() {
     setActivityLogs(getStoredActivityLogs());
     setCustomers(getStoredCustomers(loadedOrders));
 
+    // Khởi tạo tab và mở đơn hàng trực tiếp từ URL đường dẫn
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      const targetTab = pathToTab[path];
+      if (targetTab) {
+        setCurrentTab(targetTab);
+      }
+
+      const searchParams = new URLSearchParams(window.location.search);
+      const orderCode = searchParams.get('ma') || searchParams.get('code');
+      const orderId = searchParams.get('id');
+      const action = searchParams.get('action');
+
+      if (action === 'tao-don') {
+        setIsCreateOrderOpen(true);
+      }
+
+      if (orderCode || orderId) {
+        const cleanCode = (orderCode || '').toLowerCase().replace('#', '').trim();
+        const found = loadedOrders.find(
+          (o) => (cleanCode && o.orderCode.toLowerCase() === cleanCode) || (orderId && o.id === orderId)
+        );
+        if (found) {
+          setSelectedOrderForDetail(found);
+        }
+      }
+
+      // Xử lý nút Back / Forward trên trình duyệt
+      const handlePopState = () => {
+        const currentPath = window.location.pathname;
+        const mappedTab = pathToTab[currentPath] || 'dashboard';
+        setCurrentTab(mappedTab);
+
+        const currentParams = new URLSearchParams(window.location.search);
+        const code = currentParams.get('ma') || currentParams.get('code');
+        if (!code) {
+          setSelectedOrderForDetail(null);
+        }
+      };
+
+      window.addEventListener('popstate', handlePopState);
+    }
+
     // Đồng bộ tức thời với máy chủ đám mây để Mobile và PC luôn khớp chính xác dữ liệu
     syncOrdersFromServer().then((syncedOrders) => {
       setOrders(syncedOrders);
       setCustomers(extractCustomersFromOrders(syncedOrders));
+
+      if (typeof window !== 'undefined') {
+        const searchParams = new URLSearchParams(window.location.search);
+        const orderCode = searchParams.get('ma') || searchParams.get('code');
+        const orderId = searchParams.get('id');
+        if (orderCode || orderId) {
+          const cleanCode = (orderCode || '').toLowerCase().replace('#', '').trim();
+          const found = syncedOrders.find(
+            (o) => (cleanCode && o.orderCode.toLowerCase() === cleanCode) || (orderId && o.id === orderId)
+          );
+          if (found) {
+            setSelectedOrderForDetail(found);
+          }
+        }
+      }
     });
 
     syncSettingsFromServer().then((syncedSettings) => {
@@ -476,7 +574,7 @@ export default function Home() {
       {/* 1. TOP HEADER & NAVIGATION */}
       <Navbar
         currentTab={currentTab}
-        onTabChange={setCurrentTab}
+        onTabChange={handleTabChange}
         onOpenCreateOrder={() => {
           setEditingOrder(null);
           setInitialCustomerForOrder(null);
@@ -503,9 +601,9 @@ export default function Home() {
               setInitialCustomerForOrder(null);
               setIsCreateOrderOpen(true);
             }}
-            onSelectOrder={(order) => setSelectedOrderForDetail(order)}
+            onSelectOrder={(order) => handleSelectOrderForDetail(order)}
             onNavigateToOrdersWithFilter={(filterType) => {
-              setCurrentTab('orders');
+              handleTabChange('orders');
             }}
             isAdmin={isAdmin}
             canViewCost={canViewCost}
@@ -517,7 +615,7 @@ export default function Home() {
         {currentTab === 'orders' && (
           <OrdersManager
             orders={orders}
-            onSelectOrder={(order) => setSelectedOrderForDetail(order)}
+            onSelectOrder={(order) => handleSelectOrderForDetail(order)}
             onEditOrder={(order) => {
               setEditingOrder(order);
               setInitialCustomerForOrder(null);
@@ -590,7 +688,7 @@ export default function Home() {
       <OrderDetailModal
         order={selectedOrderForDetail}
         isOpen={Boolean(selectedOrderForDetail)}
-        onClose={() => setSelectedOrderForDetail(null)}
+        onClose={() => handleSelectOrderForDetail(null)}
         onOpenK80Bill={(o) => setSelectedOrderForK80(o)}
         onOpenBankOcr={(o) => setSelectedOrderForBankOcr(o)}
         onOpenHTXSlipOcr={(o) => setSelectedOrderForHTX(o)}
