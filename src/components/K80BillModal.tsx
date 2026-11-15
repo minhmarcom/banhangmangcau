@@ -71,9 +71,9 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
         scrollParent.scrollTop = 0;
       }
 
-      // Tạo canvas sắc nét 3x (1140px), không dính text, không cắt mất dấu tiếng Việt
+      // Tạo canvas sắc nét 2.5x, khử hoàn toàn lỗi dính chữ và cắt dấu tiếng Việt
       const canvas = await html2canvas(element, {
-        scale: 3,
+        scale: 2.5,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
@@ -85,6 +85,12 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
           if (bill) {
             bill.style.margin = '0 auto';
             bill.style.transform = 'none';
+            bill.style.boxShadow = 'none';
+            const allElements = bill.querySelectorAll('*');
+            allElements.forEach((el) => {
+              const htmlEl = el as HTMLElement;
+              htmlEl.style.overflow = 'visible';
+            });
           }
         },
       });
@@ -247,7 +253,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               minWidth: '380px', 
               padding: '24px 20px',
               boxSizing: 'border-box',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              fontFamily: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
               lineHeight: '1.6',
               color: '#0f172a'
             }}
@@ -270,11 +276,10 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               <h1 style={{ 
                 fontSize: '15px', 
                 fontWeight: '900', 
-                letterSpacing: '0.4px', 
                 color: '#064e3b', 
                 textTransform: 'uppercase',
-                margin: '0 0 3px 0',
-                lineHeight: '1.4'
+                margin: '0 0 4px 0',
+                lineHeight: '1.6'
               }}>
                 {settings.brandName || 'TAYNA – MÃNG CẦU BÀ ĐEN'}
               </h1>
@@ -284,7 +289,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 fontWeight: '600', 
                 fontStyle: 'italic',
                 margin: '0',
-                lineHeight: '1.4'
+                lineHeight: '1.5'
               }}>
                 {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
               </p>
@@ -293,7 +298,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN */}
             <div style={{ 
               margin: '14px 0 12px 0', 
-              padding: '10px 12px', 
+              padding: '12px 14px', 
               backgroundColor: '#f0fdf4', 
               borderRadius: '10px', 
               border: '1.5px solid #bbf7d0',
@@ -303,9 +308,8 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 fontSize: '14px', 
                 fontWeight: '900', 
                 textTransform: 'uppercase', 
-                letterSpacing: '0.5px', 
                 color: '#064e3b',
-                lineHeight: '1.3'
+                lineHeight: '1.6'
               }}>
                 {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'PHIẾU BÁN HÀNG & GIAO NHẬN'}
               </div>
@@ -315,7 +319,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 fontWeight: '800', 
                 color: '#1e293b', 
                 marginTop: '4px',
-                letterSpacing: '0.5px'
+                lineHeight: '1.5'
               }}>
                 #{order.orderCode}
               </div>
@@ -400,18 +404,18 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                   {order.items.map((item, index) => (
                     <tr key={item.id || index} style={{ borderBottom: '1px dashed #e2e8f0' }}>
                       <td style={{ padding: '8px 0', verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '12px', lineHeight: '1.4' }}>
+                        <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '12px', lineHeight: '1.6' }}>
                           {item.productName}
                         </div>
-                        <div style={{ fontSize: '10.5px', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
+                        <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic', marginTop: '3px', lineHeight: '1.5' }}>
                           {item.packageSpec}
                         </div>
-                        <div style={{ fontSize: '10.5px', color: '#475569', fontWeight: '600', marginTop: '2px' }}>
+                        <div style={{ fontSize: '11px', color: '#475569', fontWeight: '600', marginTop: '3px', lineHeight: '1.5' }}>
                           Số lượng: {item.quantity} × {formatCurrency(item.unitPrice)}
                         </div>
                       </td>
                       <td style={{ padding: '8px 0', verticalAlign: 'top', textAlign: 'right' }}>
-                        <div style={{ fontWeight: '900', color: '#0f172a', fontSize: '12.5px', lineHeight: '1.4' }}>
+                        <div style={{ fontWeight: '900', color: '#0f172a', fontSize: '13px', lineHeight: '1.6' }}>
                           {formatCurrency(item.totalPrice)}
                         </div>
                       </td>

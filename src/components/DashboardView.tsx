@@ -16,14 +16,18 @@ import {
   Clock,
   Plus,
   Eye,
+  EyeOff,
   User,
   Phone,
   AlertTriangle,
   ArrowRight,
   ShieldAlert,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Package,
-  Layers
+  Layers,
+  Percent
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -51,6 +55,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
   const [activeTaskFilter, setActiveTaskFilter] = useState<string | null>(null);
+  const [showInternalFinancials, setShowInternalFinancials] = useState<boolean>(false);
 
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
@@ -216,9 +221,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* ========================================================= */}
-      {/* 2. 6 CHỈ SỐ TÀI CHÍNH DẠNG CARD CHUYÊN NGHIỆP MOBILE       */}
+      {/* 2. 4 CHỈ SỐ BÁN HÀNG CỐT LÕI (ƯU TIÊN HIỂN THỊ HÀNG ĐẦU)   */}
       {/* ========================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         
         {/* CHỈ SỐ 1: DOANH THU ĐÃ GIAO */}
         <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
@@ -257,8 +262,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-            <span>Tiền về tài khoản / mặt</span>
-            <span className="text-blue-700 font-bold">100% Khớp</span>
+            <span>Tiền đã thu về</span>
+            <span className="text-blue-700 font-bold">Thực tế</span>
           </div>
         </div>
 
@@ -277,8 +282,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatCurrency(totalDepositAmount)}
             </div>
           </div>
-          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
-            Bảo đảm giao hàng đúng vụ
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
+            <span>Giữ chỗ trước</span>
+            <span className="text-amber-800 font-bold">Bảo đảm vụ</span>
           </div>
         </div>
 
@@ -297,65 +303,102 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatCurrency(totalCustomerDebt)}
             </div>
           </div>
-          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
-            Số tiền khách chưa thanh toán đủ
+          <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
+            <span>Cần thu hồi</span>
+            <span className="text-rose-600 font-bold">{nonCancelledOrders.filter(o => o.remainingBalance > 0).length} đơn</span>
           </div>
         </div>
-
-        {/* CHỈ SỐ 5: GIÁ VỐN HTX */}
-        {canViewCost ? (
-          <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                  Giá Vốn HTX
-                </span>
-                <div className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-                  <Truck className="w-4 h-4 stroke-[2.2]" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950 mt-2 tracking-tight">
-                {formatCurrency(totalCostHTX)}
-              </div>
-            </div>
-            <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
-              Chi phí thu mua nông sản
-            </div>
-          </div>
-        ) : (
-          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200/60 flex flex-col justify-center items-center text-center text-slate-400">
-            <ShieldAlert className="w-5 h-5 mb-1 text-slate-300" />
-            <span className="text-xs font-bold">Giá Vốn: Đã Ẩn</span>
-          </div>
-        )}
-
-        {/* CHỈ SỐ 6: LỢI NHUẬN RÒNG */}
-        {canViewProfit ? (
-          <div className="bg-gradient-to-br from-emerald-900 to-teal-950 p-4 rounded-3xl text-white shadow-md flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-emerald-200">
-                <span className="text-[11px] font-bold uppercase tracking-wider">
-                  Lợi Nhuận Ròng
-                </span>
-                <div className="w-7 h-7 rounded-xl bg-emerald-800/80 text-emerald-300 flex items-center justify-center">
-                  <DollarSign className="w-4 h-4 stroke-[2.5]" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-white mt-2 tracking-tight">
-                {formatCurrency(totalNetProfit)}
-              </div>
-            </div>
-            <div className="pt-2.5 mt-2.5 border-t border-emerald-800 text-[11px] text-emerald-300 font-medium">
-              Sau chi phí nông sản & vận chuyển
-            </div>
-          </div>
-        ) : (
-          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200/60 flex flex-col justify-center items-center text-center text-slate-400">
-            <ShieldAlert className="w-5 h-5 mb-1 text-slate-300" />
-            <span className="text-xs font-bold">Lợi Nhuận: Bảo Mật</span>
-          </div>
-        )}
       </div>
+
+      {/* ========================================================= */}
+      {/* 2B. KHỐI THU GỌN: GIÁ VỐN & LỢI NHUẬN NỘI BỘ (BẢO MẬT)      */}
+      {/* Thu gọn mặc định để an toàn trước khách hàng, mở khi cần   */}
+      {/* ========================================================= */}
+      {(canViewCost || canViewProfit) && (
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-3 sm:p-4 transition-all">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                <DollarSign className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-800">
+                  Giá Vốn & Lợi Nhuận Nội Bộ
+                </span>
+                <span className="text-[10px] text-slate-400 block sm:inline sm:ml-2">
+                  (Dữ liệu tài chính nội bộ)
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowInternalFinancials(!showInternalFinancials)}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 active:scale-95"
+            >
+              {showInternalFinancials ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Thu gọn</span>
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Xem lãi lỗ & vốn</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Nội dung chi tiết Giá vốn & Lợi nhuận (Chỉ hiển thị khi mở rộng) */}
+          {showInternalFinancials && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 mt-3 border-t border-slate-100 animate-fade-in">
+              {/* Giá vốn */}
+              {canViewCost && (
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60">
+                  <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold uppercase">
+                    <span>Giá Vốn HTX</span>
+                    <Truck className="w-3.5 h-3.5 text-slate-500" />
+                  </div>
+                  <div className="text-lg font-black text-slate-900 mt-1">
+                    {formatCurrency(totalCostHTX)}
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1">Chi phí thu mua nông sản tại vườn</p>
+                </div>
+              )}
+
+              {/* Lợi nhuận ròng */}
+              {canViewProfit && (
+                <div className="p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200/60">
+                  <div className="flex items-center justify-between text-emerald-800 text-[11px] font-bold uppercase">
+                    <span>Lợi Nhuận Ròng</span>
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
+                  </div>
+                  <div className="text-lg font-black text-emerald-950 mt-1">
+                    {formatCurrency(totalNetProfit)}
+                  </div>
+                  <p className="text-[10px] text-emerald-700/80 mt-1">Sau khi trừ giá vốn đơn đã giao</p>
+                </div>
+              )}
+
+              {/* Tỷ suất biên lợi nhuận */}
+              {canViewProfit && (
+                <div className="p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/60">
+                  <div className="flex items-center justify-between text-blue-800 text-[11px] font-bold uppercase">
+                    <span>Tỷ Suất Lợi Nhuận</span>
+                    <Percent className="w-3.5 h-3.5 text-blue-700" />
+                  </div>
+                  <div className="text-lg font-black text-blue-950 mt-1">
+                    {officialRevenue > 0 ? `${((totalNetProfit / officialRevenue) * 100).toFixed(1)}%` : '0.0%'}
+                  </div>
+                  <p className="text-[10px] text-blue-700/80 mt-1">Hiệu suất sinh lời trên doanh thu</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* 3. DANH SÁCH VIỆC CẦN XỬ LÝ (ACTION CHIPS NATIVE)          */}

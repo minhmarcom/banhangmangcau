@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   LayoutDashboard, 
   ShoppingBag, 
@@ -9,9 +9,9 @@ import {
   Plus, 
   Settings, 
   LogOut,
-  User,
   ShieldCheck,
-  Smartphone
+  MoreVertical,
+  ChevronDown
 } from 'lucide-react';
 import { UserRole, StaffMember, SystemSettings } from '@/types';
 import { getRoleBadge } from '@/lib/utils';
@@ -41,7 +41,23 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentStaff,
   currentRole = 'owner',
 }) => {
-  const roleBadge = getRoleBadge(currentRole);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Đóng menu khi bấm ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    if (isMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isMenuOpen]);
 
   const mainTabs = [
     { id: 'dashboard', label: 'Tổng Quan', icon: LayoutDashboard },
@@ -102,63 +118,92 @@ export const Navbar: React.FC<NavbarProps> = ({
               })}
             </nav>
 
-            {/* Action Bar bên phải: Xuất Excel, Avatar Nhân viên, Cài đặt, Logout */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Action Bar bên phải: Tối giản, tập trung thao tác chính */}
+            <div className="flex items-center gap-2">
               
-              {/* Nút Xuất Excel */}
-              {onOpenExcelExport && (
-                <button
-                  onClick={onOpenExcelExport}
-                  className="px-2.5 sm:px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-2xl text-xs font-bold flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
-                  title="Xuất file Excel tổng hợp"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-                  <span className="hidden sm:inline">Xuất Excel</span>
-                </button>
-              )}
-
-              {/* Badge Quản Trị Viên */}
-              <button
-                onClick={onOpenSettings}
-                className="px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1 transition-all border shadow-2xs active:scale-95 bg-emerald-50 text-emerald-950 border-emerald-200"
-                title="Tài khoản Admin TAYNA & Cài đặt"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
-                <span className="truncate max-w-[85px] sm:max-w-none">
-                  Admin TAYNA
-                </span>
-              </button>
-
-              {/* Nút Tạo Đơn trên Topbar (Desktop) */}
+              {/* Nút Tạo Đơn Nổi Bật (Ưu tiên số 1) */}
               <button
                 onClick={onOpenCreateOrder}
-                className="hidden sm:flex px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-2xl text-xs font-black items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all active:scale-95"
+                className="px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-teal-900 hover:from-emerald-900 hover:to-teal-950 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all active:scale-95 shrink-0"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                <span>Tạo Đơn</span>
+                <span className="hidden sm:inline">Tạo Đơn Hàng</span>
+                <span className="sm:hidden">Tạo Đơn</span>
               </button>
 
-              {/* Nút Cài đặt */}
-              {onOpenSettings && (
+              {/* Menu Thao Tác Phụ (Gom gọn Xuất Excel, Cài Đặt, Đăng Xuất) */}
+              <div className="relative" ref={menuRef}>
                 <button
-                  onClick={onOpenSettings}
-                  className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all active:scale-95"
-                  title="Cài đặt hệ thống"
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                  className={`p-2 rounded-xl transition-all active:scale-95 flex items-center gap-1 border ${
+                    isMenuOpen 
+                      ? 'bg-slate-100 border-slate-300 text-slate-900' 
+                      : 'border-slate-200/80 text-slate-600 hover:bg-slate-50'
+                  }`}
+                  title="Menu tùy chọn"
                 >
-                  <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <Settings className="w-4 h-4" />
+                  <ChevronDown className="w-3 h-3 text-slate-400 hidden sm:block" />
                 </button>
-              )}
 
-              {/* Nút Đăng Xuất */}
-              {onLogout && (
-                <button
-                  onClick={onLogout}
-                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-2xl transition-all active:scale-95"
-                  title="Đăng xuất"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              )}
+                {/* Dropdown Menu Tiện Ích */}
+                {isMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 animate-fade-in text-xs font-semibold text-slate-700">
+                    {/* Header menu: Thông tin quản trị */}
+                    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/50 flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <div>
+                        <div className="font-bold text-slate-900">Admin TAYNA</div>
+                        <div className="text-[10px] text-slate-400 font-normal">Quản trị toàn quyền</div>
+                      </div>
+                    </div>
+
+                    {/* Mục 1: Cài đặt hệ thống */}
+                    {onOpenSettings && (
+                      <button
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          onOpenSettings();
+                        }}
+                        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 transition-colors text-slate-700 hover:text-emerald-900"
+                      >
+                        <Settings className="w-4 h-4 text-slate-500" />
+                        <span>Cài đặt hệ thống (Ngân hàng, Hotline)</span>
+                      </button>
+                    )}
+
+                    {/* Mục 2: Xuất file Excel */}
+                    {onOpenExcelExport && (
+                      <button
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          onOpenExcelExport();
+                        }}
+                        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 transition-colors text-slate-700 hover:text-emerald-900"
+                      >
+                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                        <span>Xuất file Excel báo cáo</span>
+                      </button>
+                    )}
+
+                    {/* Mục 3: Đăng xuất */}
+                    {onLogout && (
+                      <div className="border-t border-slate-100 mt-1 pt-1">
+                        <button
+                          onClick={() => {
+                            setIsMenuOpen(false);
+                            onLogout();
+                          }}
+                          className="w-full px-4 py-2 text-left hover:bg-rose-50 flex items-center gap-2.5 transition-colors text-rose-600 font-bold"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>Đăng xuất</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

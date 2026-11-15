@@ -69,9 +69,22 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   canViewProfit = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [quickFilter, setQuickFilter] = useState<'all' | 'pending' | 'awaiting_deposit' | 'awaiting_shipment' | 'shipping' | 'delivered' | 'fully_paid' | 'debt'>('all');
+  const [quickFilter, setQuickFilter] = useState<'all' | 'awaiting_deposit' | 'awaiting_shipment' | 'shipping' | 'delivered' | 'debt'>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
+
+  // Đếm nhanh số lượng đơn theo từng luồng nghiệp vụ
+  const counts = useMemo(() => {
+    const validOrders = orders.filter(o => o.status !== 'deleted');
+    return {
+      all: validOrders.length,
+      awaiting_deposit: validOrders.filter(o => o.status === 'awaiting_deposit' || o.status === 'pending').length,
+      awaiting_shipment: validOrders.filter(o => o.status === 'awaiting_shipment').length,
+      shipping: validOrders.filter(o => o.status === 'shipping').length,
+      delivered: validOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid').length,
+      debt: validOrders.filter(o => o.remainingBalance > 0 && o.status !== 'cancelled').length,
+    };
+  }, [orders]);
 
   // Modal Bảo mật mật khẩu
   const [securityModal, setSecurityModal] = useState<{
@@ -109,13 +122,11 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
 
       if (!matchSearch) return false;
 
-      // Lọc nhanh 8 trạng thái
-      if (quickFilter === 'pending') return order.status === 'pending';
-      if (quickFilter === 'awaiting_deposit') return order.status === 'awaiting_deposit';
+      // Lọc nhanh theo các trạng thái bán hàng
+      if (quickFilter === 'awaiting_deposit') return order.status === 'awaiting_deposit' || order.status === 'pending';
       if (quickFilter === 'awaiting_shipment') return order.status === 'awaiting_shipment';
       if (quickFilter === 'shipping') return order.status === 'shipping';
-      if (quickFilter === 'delivered') return order.status === 'delivered';
-      if (quickFilter === 'fully_paid') return order.paymentStatus === 'fully_paid' || order.status === 'fully_paid';
+      if (quickFilter === 'delivered') return order.status === 'delivered' || order.status === 'fully_paid';
       if (quickFilter === 'debt') return order.remainingBalance > 0 && order.status !== 'cancelled';
 
       // Lọc theo dropdown chi tiết nếu có
@@ -187,14 +198,12 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
         {/* Hàng 2: Bộ lọc trạng thái đơn hàng dạng Segmented Pills vuốt ngang */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
-            { id: 'all', label: `Tất cả (${orders.length})` },
-            { id: 'pending', label: 'Chờ xác nhận' },
-            { id: 'awaiting_deposit', label: 'Chờ cọc' },
-            { id: 'awaiting_shipment', label: 'Chờ giao' },
-            { id: 'shipping', label: 'Đang giao' },
-            { id: 'delivered', label: 'Đã giao' },
-            { id: 'fully_paid', label: 'Đã trả đủ' },
-            { id: 'debt', label: 'Còn nợ' },
+            { id: 'all', label: `Tất cả (${counts.all})` },
+            { id: 'awaiting_deposit', label: `Chờ cọc (${counts.awaiting_deposit})` },
+            { id: 'awaiting_shipment', label: `Chờ giao (${counts.awaiting_shipment})` },
+            { id: 'shipping', label: `Đang giao (${counts.shipping})` },
+            { id: 'delivered', label: `Đã giao (${counts.delivered})` },
+            { id: 'debt', label: `Còn nợ (${counts.debt})` },
           ].map((tab) => (
             <button
               key={tab.id}
