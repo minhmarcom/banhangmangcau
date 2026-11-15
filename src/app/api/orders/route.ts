@@ -1,47 +1,169 @@
 import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+import { Order } from '@/types';
 import fs from 'fs';
 import path from 'path';
 
 const CACHE_FILE = path.join('/tmp', 'tayna_orders_sync.json');
 
-function readServerOrders(): any[] {
-  try {
-    if (fs.existsSync(CACHE_FILE)) {
-      const data = fs.readFileSync(CACHE_FILE, 'utf-8');
-      return JSON.parse(data);
-    }
-  } catch (err) {
-    console.error('Error reading server orders cache', err);
-  }
-  return [];
+function dbToOrder(row: any): Order {
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    createdAt: row.created_at,
+    expectedDeliveryDate: row.expected_delivery_date || undefined,
+    deliveredDate: row.delivered_date || undefined,
+    customer: row.customer || {},
+    items: row.items || [],
+    totalItemAmount: Number(row.total_item_amount) || 0,
+    shipping: row.shipping || {},
+    totalPayableByCustomer: Number(row.total_payable_by_customer) || 0,
+    totalPaid: Number(row.total_paid) || 0,
+    totalDeposit: Number(row.total_deposit) || 0,
+    remainingBalance: Number(row.remaining_balance) || 0,
+    status: row.status,
+    paymentStatus: row.payment_status,
+    totalCostAmount: Number(row.total_cost_amount) || 0,
+    taynaShippingCost: Number(row.tayna_shipping_cost) || 0,
+    otherInternalCosts: Number(row.other_internal_costs) || 0,
+    grossProfit: Number(row.gross_profit) || 0,
+    netProfit: Number(row.net_profit) || 0,
+    payments: row.payments || [],
+    htxSlips: row.htx_slips || [],
+    notes: row.notes || undefined,
+    createdBy: row.created_by || undefined,
+  };
 }
 
-function writeServerOrders(orders: any[]) {
-  try {
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(orders, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('Error writing server orders cache', err);
-  }
+function orderToDb(order: Order): any {
+  return {
+    id: order.id && order.id.length === 36 ? order.id : undefined,
+    order_code: order.orderCode,
+    created_at: order.createdAt || new Date().toISOString(),
+    expected_delivery_date: order.expectedDeliveryDate || null,
+    delivered_date: order.deliveredDate || null,
+    customer: order.customer,
+    items: order.items,
+    total_item_amount: order.totalItemAmount || 0,
+    shipping: order.shipping,
+    total_payable_by_customer: order.totalPayableByCustomer || 0,
+    total_paid: order.totalPaid || 0,
+    total_deposit: order.totalDeposit || 0,
+    remaining_balance: order.remainingBalance || 0,
+    status: order.status,
+    payment_status: order.paymentStatus,
+    total_cost_amount: order.totalCostAmount || 0,
+    tayna_shipping_cost: order.taynaShippingCost || 0,
+    other_internal_costs: order.otherInternalCosts || 0,
+    gross_profit: order.grossProfit || 0,
+    net_profit: order.netProfit || 0,
+    payments: order.payments || [],
+    htx_slips: order.htxSlips || [],
+    notes: order.notes || null,
+    created_by: order.createdBy || null,
+  };
 }
 
-// GET: Lấy danh sách đơn hàng đã đồng bộ từ máy chủ
+// GET: Lấy toàn bộ đơn hàng từ Supabase PostgreSQL
 export async function GET() {
   try {
-    const orders = readServerOrders();
-    return NextResponse.json({ success: true, orders });
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        const mapped = data.map(dbToOrder);
+        return NextResponse.json({ success: true, orders: mapped, source: 'supabase' });
+      }
+      if (error) {
+        console.error('Supabase query error', error);
+      }
+    }
+
+    // Fallback nếu chưa kết nối hoặc lỗi
+    if (fs.existsSync(CACHE_FILE)) {
+      const data = fs.readFileSync(CACHE_FILE, 'utf-8');
+      return NextResponse.json({ success: true, orders: JSON.parse(data), source: 'local_cache' });
+    }
+
+    return NextResponse.json({ success: true, orders: [], source: 'empty' });
   } catch (err) {
     return NextResponse.json({ success: false, orders: [] }, { status: 500 });
   }
 }
 
-// POST: Cập nhật hoặc lưu đơn hàng mới / xóa đơn hàng
+// POST: Thêm hoặc Cập nhật đơn hàng lên Supabase PostgreSQL
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const orders = Array.isArray(body.orders) ? body.orders : [];
-    writeServerOrders(orders);
-    return NextResponse.json({ success: true, count: orders.length });
-  } catch (err) {
-    return NextResponse.json({ success: false, error: 'Không thể đồng bộ đơn hàng' }, { status: 400 });
+
+    if (supabase) {
+      // 1. Thao tác lưu 1 đơn hàng (Create or Update)
+      if (body.order) {
+        const row = orderToDb(body.order);
+        const { error } = await supabase
+          .from('orders')
+          .upsert(row, { onConflict: 'order_code' });
+
+        if (error) {
+          console.error('Supabase upsert order error', error);
+          throw error;
+        }
+        return NextResponse.json({ success: true, message: 'Đã lưu đơn lên Supabase PostgreSQL' });
+      }
+
+      // 2. Thao tác đồng bộ danh sách đơn hàng (Batch Sync)
+      if (Array.isArray(body.orders)) {
+        if (body.orders.length === 0) {
+          // Xóa hết toàn bộ đơn hàng trên database
+          await supabase.from('orders').delete().neq('order_code', '');
+        } else {
+          const rows = body.orders.map(orderToDb);
+          await supabase.from('orders').upsert(rows, { onConflict: 'order_code' });
+        }
+        return NextResponse.json({ success: true, count: body.orders.length, message: 'Đã đồng bộ lên Supabase' });
+      }
+    }
+
+    // Backup cache cục bộ
+    if (Array.isArray(body.orders)) {
+      fs.writeFileSync(CACHE_FILE, JSON.stringify(body.orders, null, 2), 'utf-8');
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error('API Orders POST error', err);
+    return NextResponse.json({ success: false, error: err.message || 'Lỗi lưu đơn hàng' }, { status: 400 });
+  }
+}
+
+// DELETE: Xóa đơn hàng trên Supabase PostgreSQL
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const orderId = searchParams.get('id');
+    const orderCode = searchParams.get('orderCode');
+    const deleteAll = searchParams.get('all') === 'true';
+
+    if (supabase) {
+      if (deleteAll) {
+        await supabase.from('orders').delete().neq('order_code', '');
+        return NextResponse.json({ success: true, message: 'Đã xóa toàn bộ đơn hàng trên PostgreSQL' });
+      }
+      if (orderCode) {
+        await supabase.from('orders').delete().eq('order_code', orderCode);
+        return NextResponse.json({ success: true, message: `Đã xóa đơn ${orderCode} trên PostgreSQL` });
+      }
+      if (orderId) {
+        await supabase.from('orders').delete().eq('id', orderId);
+        return NextResponse.json({ success: true, message: `Đã xóa đơn ID ${orderId} trên PostgreSQL` });
+      }
+    }
+
+    return NextResponse.json({ success: false, error: 'Thiếu thông số xóa' }, { status: 400 });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

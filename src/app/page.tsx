@@ -37,6 +37,7 @@ import {
   recalculateOrder,
   syncOrdersFromServer
 } from '@/lib/storage';
+import { supabase } from '@/lib/supabase';
 
 import { Navbar } from '@/components/Navbar';
 import { DashboardView } from '@/components/DashboardView';
@@ -106,6 +107,25 @@ export default function Home() {
       setOrders(syncedOrders);
       setCustomers(extractCustomersFromOrders(syncedOrders));
     });
+
+    // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime)
+    let channel: any = null;
+    if (supabase) {
+      channel = supabase
+        .channel('realtime:orders')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'orders' },
+          () => {
+            // Khi có bất kỳ thiết bị nào tạo/sửa/xóa đơn, tự động kéo dữ liệu mới về ngay
+            syncOrdersFromServer().then((synced) => {
+              setOrders(synced);
+              setCustomers(extractCustomersFromOrders(synced));
+            });
+          }
+        )
+        .subscribe();
+    }
 
     // Kiểm tra phiên đăng nhập đã lưu
     if (typeof window !== 'undefined') {
@@ -197,6 +217,7 @@ export default function Home() {
     const updated = orders.filter(o => o.id !== orderId);
     setOrders(updated);
     saveOrders(updated);
+    fetch(`/api/orders?id=${orderId}`, { method: 'DELETE' }).catch(() => {});
 
     logActivity('delete_order', 'order', `Xóa đơn hàng #${targetOrder?.orderCode || orderId}`, orderId);
     setActivityLogs(getStoredActivityLogs());
@@ -305,6 +326,7 @@ export default function Home() {
     clearAllOrders();
     setOrders([]);
     setCustomers([]);
+    fetch('/api/orders?all=true', { method: 'DELETE' }).catch(() => {});
     setActivityLogs(getStoredActivityLogs());
     if (selectedOrderForDetail) {
       setSelectedOrderForDetail(null);
