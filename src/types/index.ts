@@ -189,6 +189,8 @@ export interface PricingHistory {
   productName: string;
   oldPrice: number;
   newPrice: number;
+  oldCostPrice?: number;
+  newCostPrice?: number;
   updatedBy: string;
   reason: string;
 }

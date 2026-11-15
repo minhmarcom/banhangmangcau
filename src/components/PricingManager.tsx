@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { PricingTier, PricingHistory } from '@/types';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
-import { Tag, Plus, Edit2, History, Check, X, ShieldAlert } from 'lucide-react';
+import { Tag, Plus, Edit2, History, Check, X, ShieldAlert, Calculator } from 'lucide-react';
 
 interface PricingManagerProps {
   tiers: PricingTier[];
@@ -22,6 +22,7 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
 }) => {
   const [editingTier, setEditingTier] = useState<PricingTier | null>(null);
   const [editPrice, setEditPrice] = useState<number>(0);
+  const [editCostPrice, setEditCostPrice] = useState<number>(0);
   const [editNote, setEditNote] = useState<string>('');
   const [editReason, setEditReason] = useState<string>('Điều chỉnh giá theo thị trường');
   const [showHistory, setShowHistory] = useState<boolean>(false);
@@ -43,8 +44,9 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     }
     setEditingTier(tier);
     setEditPrice(tier.price);
+    setEditCostPrice(tier.defaultCostPrice || 0);
     setEditNote(tier.shippingSupportNote);
-    setEditReason('Cập nhật chính sách giá mùa vụ');
+    setEditReason('Cập nhật chính sách giá & giá vốn mùa vụ');
   };
 
   const handleSaveEdit = () => {
@@ -52,6 +54,7 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     const updated: PricingTier = {
       ...editingTier,
       price: editPrice,
+      defaultCostPrice: editCostPrice,
       shippingSupportNote: editNote,
     };
     onUpdateTier(updated, editReason);
@@ -124,11 +127,16 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
           ) : (
             <div className="space-y-2 max-h-48 overflow-y-auto">
               {history.map(h => (
-                <div key={h.id} className="p-2.5 bg-white rounded-lg border border-amber-100 text-xs flex justify-between items-center">
+                <div key={h.id} className="p-2.5 bg-white rounded-lg border border-amber-100 text-xs flex flex-wrap justify-between items-center gap-1">
                   <div>
                     <span className="font-semibold text-gray-800">{h.productName}</span>:
                     <span className="text-gray-500 line-through ml-1">{formatCurrency(h.oldPrice)}</span>
                     <span className="text-emerald-700 font-bold ml-1">→ {formatCurrency(h.newPrice)}</span>
+                    {h.oldCostPrice !== undefined && h.newCostPrice !== undefined && h.oldCostPrice !== h.newCostPrice && (
+                      <span className="text-amber-900 font-bold ml-1.5 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
+                        Vốn: {formatCurrency(h.oldCostPrice)} → {formatCurrency(h.newCostPrice)}
+                      </span>
+                    )}
                     <span className="text-gray-500 italic ml-2">({h.reason})</span>
                   </div>
                   <div className="text-[10px] text-gray-400">
@@ -179,19 +187,23 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
               {/* Dữ liệu nội bộ (chỉ hiện với admin) */}
               {isAdmin && (
                 <div className="mt-2 text-[10.5px] text-gray-500 flex items-center justify-between border-t border-gray-100 pt-1.5">
-                  <span>Giá vốn: <strong className="text-gray-700">{formatCurrency(tier.defaultCostPrice)}</strong></span>
-                  <span className="text-emerald-700 font-medium">Lãi gộp: ~{formatCurrency(tier.price - tier.defaultCostPrice)}</span>
+                  <span>Giá vốn HTX: <strong className="text-gray-900 font-bold">{formatCurrency(tier.defaultCostPrice)}</strong></span>
+                  <span className="text-emerald-700 font-semibold">
+                    Lãi gộp: ~{formatCurrency(tier.price - tier.defaultCostPrice)} ({tier.price > 0 ? Math.round(((tier.price - tier.defaultCostPrice) / tier.price) * 100) : 0}%)
+                  </span>
                 </div>
               )}
             </div>
 
             {isAdmin && (
-              <div className="mt-2.5 pt-2 border-t border-gray-100 flex justify-end">
+              <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-1.5">
+                <span className="text-[10px] text-gray-400 italic">Áp dụng cho đơn mới</span>
                 <button
                   onClick={() => handleStartEdit(tier)}
-                  className="px-2.5 py-1 bg-gray-50 hover:bg-emerald-50 text-gray-700 hover:text-emerald-800 border border-gray-200 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors"
+                  className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1 transition-all active:scale-95 shadow-xs"
+                  title="Sửa giá bán và giá vốn nhập HTX"
                 >
-                  <Edit2 className="w-3 h-3" /> Sửa giá
+                  <Edit2 className="w-3 h-3 text-emerald-700" /> Sửa giá & vốn
                 </button>
               </div>
             )}
@@ -199,28 +211,87 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
         ))}
       </div>
 
-      {/* Modal Sửa Giá Tier */}
+      {/* Modal Sửa Giá Tier & Giá Vốn */}
       {editingTier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-emerald-100">
-            <h3 className="font-bold text-base text-gray-900 mb-1">
-              Chỉnh Sửa Bảng Giá: {editingTier.productName}
-            </h3>
-            <p className="text-xs text-gray-500 mb-4">{editingTier.packageSpec}</p>
-
-            <div className="space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-emerald-100 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2 mb-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Đơn giá bán mới (VNĐ)
-                </label>
-                <input
-                  type="number"
-                  step="1000"
-                  value={editPrice}
-                  onChange={(e) => setEditPrice(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500"
-                />
+                <h3 className="font-bold text-base text-gray-900 leading-tight">
+                  Chỉnh Sửa Giá Bán & Giá Vốn: {editingTier.productName}
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">Quy cách: {editingTier.packageSpec}</p>
               </div>
+              <button 
+                onClick={() => setEditingTier(null)}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 1. Giá bán mới */}
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Đơn giá bán mới (VNĐ)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="1000"
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-emerald-300 rounded-xl text-sm font-black text-emerald-800 focus:ring-2 focus:ring-emerald-500 bg-emerald-50/30"
+                    />
+                    <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-medium">đ/{editingTier.unit === 'box' ? 'hộp' : 'kg'}</span>
+                  </div>
+                </div>
+
+                {/* 2. Giá vốn HTX mới */}
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1 flex items-center justify-between">
+                    <span>Đơn giá vốn HTX (VNĐ)</span>
+                    <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-bold">Nội bộ</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="1000"
+                      value={editCostPrice}
+                      onChange={(e) => setEditCostPrice(Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-amber-300 rounded-xl text-sm font-black text-amber-900 focus:ring-2 focus:ring-amber-500 bg-amber-50/40"
+                    />
+                    <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-medium">đ/{editingTier.unit === 'box' ? 'hộp' : 'kg'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Hộp xem trước Lợi nhuận gộp tức thời */}
+              {(() => {
+                const profit = editPrice - editCostPrice;
+                const margin = editPrice > 0 ? Math.round((profit / editPrice) * 100) : 0;
+                const isGood = margin >= 20;
+                return (
+                  <div className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
+                    isGood ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-amber-50/80 border-amber-200 text-amber-950'
+                  }`}>
+                    <div>
+                      <span className="font-medium text-gray-600 block text-[11px]">Lãi gộp ước tính trên mỗi {editingTier.unit === 'box' ? 'hộp' : 'kg'}:</span>
+                      <strong className="text-sm font-black text-emerald-800">{formatCurrency(profit)}</strong>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-gray-500 block">Biên lợi nhuận gộp</span>
+                      <span className={`px-2 py-0.5 rounded-full font-black text-xs inline-block mt-0.5 ${
+                        isGood ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'
+                      }`}>
+                        {margin}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -230,36 +301,37 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                   type="text"
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Lý do điều chỉnh (Lưu vào lịch sử)
+                  Lý do điều chỉnh giá & giá vốn (Lưu nhật ký)
                 </label>
                 <input
                   type="text"
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="Ví dụ: Giảm giá trợ giá vụ rộ, kích cầu..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Ví dụ: HTX tăng giá đợt Rằm, Giảm giá kích cầu vụ rộ..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2 border-t pt-3">
               <button
                 onClick={() => setEditingTier(null)}
-                className="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                className="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
               >
                 Hủy
               </button>
               <button
                 onClick={handleSaveEdit}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-gradient-to-r from-emerald-700 to-teal-800 hover:from-emerald-800 hover:to-teal-900 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 flex items-center gap-1.5"
               >
-                Lưu Thay Đổi
+                <Check className="w-4 h-4" />
+                Lưu Bảng Giá & Giá Vốn
               </button>
             </div>
           </div>

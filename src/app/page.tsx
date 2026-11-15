@@ -447,21 +447,24 @@ export default function Home() {
     setPricingTiers(updatedTiers);
     savePricingTiers(updatedTiers);
 
-    if (oldTier && oldTier.price !== updatedTier.price) {
+    if (oldTier && (oldTier.price !== updatedTier.price || oldTier.defaultCostPrice !== updatedTier.defaultCostPrice)) {
       const historyEntry: PricingHistory = {
         id: 'hist-' + Date.now(),
         timestamp: new Date().toISOString(),
         productName: updatedTier.productName + ` (${updatedTier.packageSpec})`,
         oldPrice: oldTier.price,
         newPrice: updatedTier.price,
+        oldCostPrice: oldTier.defaultCostPrice,
+        newCostPrice: updatedTier.defaultCostPrice,
         updatedBy: currentStaff.name,
-        reason: reason || 'Điều chỉnh giá bán',
+        reason: reason || 'Điều chỉnh bảng giá & giá vốn',
       };
       const updatedHistory = [historyEntry, ...pricingHistory];
       setPricingHistory(updatedHistory);
       savePricingHistory(updatedHistory);
 
-      logActivity('update_price', 'pricing', `Điều chỉnh giá ${updatedTier.productName} từ ${oldTier.price}đ -> ${updatedTier.price}đ: ${reason}`, updatedTier.id);
+      const logMsg = `Cập nhật bảng giá ${updatedTier.productName}: Giá bán ${oldTier.price.toLocaleString('vi-VN')}đ ➔ ${updatedTier.price.toLocaleString('vi-VN')}đ, Giá vốn ${(oldTier.defaultCostPrice || 0).toLocaleString('vi-VN')}đ ➔ ${(updatedTier.defaultCostPrice || 0).toLocaleString('vi-VN')}đ (${reason || 'Mùa vụ'})`;
+      logActivity('update_price', 'pricing', logMsg, updatedTier.id);
       setActivityLogs(getStoredActivityLogs());
     }
   };
