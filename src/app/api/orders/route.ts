@@ -118,7 +118,11 @@ export async function POST(req: Request) {
       if (Array.isArray(body.orders)) {
         if (body.orders.length > 0) {
           const rows = body.orders.map(orderToDb);
-          await supabase.from('orders').upsert(rows, { onConflict: 'order_code' });
+          const { error: batchError } = await supabase.from('orders').upsert(rows, { onConflict: 'order_code' });
+          if (batchError) {
+            console.error('Supabase batch upsert error:', batchError);
+            throw batchError;
+          }
         }
         return NextResponse.json({ success: true, count: body.orders.length, message: 'Đã đồng bộ lên Supabase' });
       }

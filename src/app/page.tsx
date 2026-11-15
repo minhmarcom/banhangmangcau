@@ -220,6 +220,13 @@ export default function Home() {
     setOrders(updatedOrders);
     saveOrders(updatedOrders);
 
+    // Lưu riêng lẻ trực tiếp lên Supabase để đảm bảo chắc chắn không bị lọt dữ liệu
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order: recalculated }),
+    }).catch(() => {});
+
     // Tự động cập nhật hồ sơ khách hàng
     const updatedCustomers = extractCustomersFromOrders(updatedOrders);
     setCustomers(updatedCustomers);
