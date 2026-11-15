@@ -35,7 +35,9 @@ import {
   clearAllOrders,
   resetOrdersOnly,
   recalculateOrder,
-  syncOrdersFromServer
+  syncOrdersFromServer,
+  saveOrdersLocalOnly,
+  recordDeletedOrder
 } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
@@ -243,17 +245,34 @@ export default function Home() {
 
   // 2. Xóa đơn hàng
   const handleDeleteOrder = (orderId: string) => {
-    const targetOrder = orders.find(o => o.id === orderId);
-    const updated = orders.filter(o => o.id !== orderId);
-    setOrders(updated);
-    saveOrders(updated);
-    const deleteUrl = `/api/orders?id=${orderId}${targetOrder?.orderCode ? `&orderCode=${targetOrder.orderCode}` : ''}`;
-    fetch(deleteUrl, { method: 'DELETE' }).catch(() => {});
+    const targetOrder = orders.find(o => o.id === orderId || o.orderCode === orderId);
+    const codeToDelete = targetOrder?.orderCode || (orderId.startsWith('TAYNA') ? orderId : '');
 
-    logActivity('delete_order', 'order', `Xóa đơn hàng #${targetOrder?.orderCode || orderId}`, orderId);
+    // 1. Lưu mã đơn vào danh sách cấm khôi phục
+    if (codeToDelete) {
+      recordDeletedOrder(codeToDelete);
+    }
+
+    // 2. Cập nhật danh sách đơn hàng cục bộ ngay lập tức (không gọi POST upsert)
+    const updated = orders.filter(o => o.id !== orderId && (!codeToDelete || o.orderCode !== codeToDelete));
+    setOrders(updated);
+    saveOrdersLocalOnly(updated);
+
+    // 3. Tự động tính toán lại hồ sơ khách hàng & công nợ giảm theo đơn đã xóa
+    const updatedCustomers = extractCustomersFromOrders(updated);
+    setCustomers(updatedCustomers);
+    saveCustomers(updatedCustomers);
+
+    // 4. Gửi lệnh xóa lên Supabase PostgreSQL
+    const deleteUrl = `/api/orders?id=${encodeURIComponent(orderId)}${codeToDelete ? `&orderCode=${encodeURIComponent(codeToDelete)}` : ''}`;
+    fetch(deleteUrl, { method: 'DELETE' }).catch((err) => {
+      console.warn('Lỗi gọi API xóa đơn:', err);
+    });
+
+    logActivity('delete_order', 'order', `Xóa đơn hàng #${codeToDelete || orderId}`, orderId);
     setActivityLogs(getStoredActivityLogs());
 
-    if (selectedOrderForDetail?.id === orderId) {
+    if (selectedOrderForDetail?.id === orderId || (codeToDelete && selectedOrderForDetail?.orderCode === codeToDelete)) {
       setSelectedOrderForDetail(null);
     }
   };
@@ -356,7 +375,9 @@ export default function Home() {
   const handleClearAllOrders = () => {
     clearAllOrders();
     setOrders([]);
+    saveOrdersLocalOnly([]);
     setCustomers([]);
+    saveCustomers([]);
     fetch('/api/orders?all=true', { method: 'DELETE' }).catch(() => {});
     setActivityLogs(getStoredActivityLogs());
     if (selectedOrderForDetail) {

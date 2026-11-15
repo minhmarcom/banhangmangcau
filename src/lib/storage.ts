@@ -156,6 +156,42 @@ export function getStoredOrders(): Order[] {
   }
 }
 
+export function getDeletedOrderCodes(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem('tayna_deleted_codes_v1');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr : []);
+    }
+  } catch {}
+  return new Set();
+}
+
+export function recordDeletedOrder(orderCode: string): void {
+  if (typeof window === 'undefined' || !orderCode) return;
+  try {
+    const clean = orderCode.replace('#', '').trim();
+    const set = getDeletedOrderCodes();
+    set.add(clean);
+    localStorage.setItem('tayna_deleted_codes_v1', JSON.stringify(Array.from(set)));
+  } catch {}
+}
+
+export function clearDeletedOrderCodes(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem('tayna_deleted_codes_v1');
+}
+
+export function saveOrdersLocalOnly(orders: Order[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+  } catch (err) {
+    console.error('Error saving orders to localStorage', err);
+  }
+}
+
 export function saveOrders(orders: Order[]): void {
   if (typeof window === 'undefined') return;
   try {
@@ -176,44 +212,28 @@ export async function syncOrdersFromServer(): Promise<Order[]> {
   if (typeof window === 'undefined') return [];
   ensureStorageCleanVersion();
   const localOrders = getStoredOrders();
+  const deletedCodes = getDeletedOrderCodes();
 
   try {
     const res = await fetch('/api/orders');
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) {
-        const serverOrders = data.orders.map(recalculateOrder);
+        // Lọc bỏ triệt để các đơn hàng đã bị xóa
+        const serverOrders = data.orders
+          .map(recalculateOrder)
+          .filter((o: Order) => !deletedCodes.has(o.orderCode));
 
-        // Trường hợp 1: Server có đơn hàng
-        if (serverOrders.length > 0) {
-          // Merge thông minh: kết hợp server orders với các đơn local chưa kịp sync
-          const serverCodes = new Set(serverOrders.map((o: Order) => o.orderCode));
-          const localOnlyOrders = localOrders.filter((o: Order) => !serverCodes.has(o.orderCode));
-
-          const merged = [...localOnlyOrders, ...serverOrders];
-          localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
-
-          // Nếu có đơn local chưa có trên server, đẩy bổ sung lên server ngay lập tức
-          if (localOnlyOrders.length > 0) {
-            fetch('/api/orders', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ orders: merged }),
-            }).catch(() => {});
-          }
-
-          return merged;
+        // Khi Supabase trả về thành công: Supabase là nguồn sự thật duy nhất (Source of Truth)
+        if (data.source === 'supabase') {
+          localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(serverOrders));
+          return serverOrders;
         }
 
-        // Trường hợp 2: Server trả về mảng rỗng (0 đơn) nhưng Local đang có đơn
-        // TUYỆT ĐỐI KHÔNG XÓA ĐƠN LOCAL! Tự động đẩy đơn local lên server để đồng bộ!
-        if (localOrders.length > 0) {
-          fetch('/api/orders', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orders: localOrders }),
-          }).catch(() => {});
-          return localOrders;
+        // Trường hợp server có dữ liệu (fallback cache)
+        if (serverOrders.length > 0) {
+          localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(serverOrders));
+          return serverOrders;
         }
 
         localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
@@ -223,7 +243,9 @@ export async function syncOrdersFromServer(): Promise<Order[]> {
   } catch (err) {
     console.warn('Lỗi kết nối máy chủ đồng bộ, dùng dữ liệu nội bộ thiết bị', err);
   }
-  return localOrders;
+
+  // Fallback khi mất mạng hoàn toàn: loại bỏ các đơn đã bị xóa
+  return localOrders.filter((o: Order) => !deletedCodes.has(o.orderCode));
 }
 
 // =========================================================
@@ -491,6 +513,8 @@ export function resetToDemoData(): void {
 
 export function clearAllOrders(): void {
   if (typeof window === 'undefined') return;
+  const current = getStoredOrders();
+  current.forEach(o => recordDeletedOrder(o.orderCode));
   localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
   logActivity('delete_all_orders', 'order', 'Đã xoá sạch toàn bộ đơn hàng trong danh sách');
 }

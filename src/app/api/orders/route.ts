@@ -159,21 +159,50 @@ export async function DELETE(req: Request) {
 
     if (supabase) {
       if (deleteAll) {
-        await supabase.from('orders').delete().neq('order_code', '');
+        const { error } = await supabase.from('orders').delete().neq('order_code', '');
+        if (error) {
+          console.error('Supabase deleteAll error:', error);
+          throw error;
+        }
+        if (fs.existsSync(CACHE_FILE)) {
+          fs.writeFileSync(CACHE_FILE, JSON.stringify([], null, 2), 'utf-8');
+        }
         return NextResponse.json({ success: true, message: 'Đã xóa toàn bộ đơn hàng trên PostgreSQL' });
       }
-      if (orderCode) {
-        await supabase.from('orders').delete().eq('order_code', orderCode);
-        return NextResponse.json({ success: true, message: `Đã xóa đơn ${orderCode} trên PostgreSQL` });
+
+      const cleanCode = orderCode ? orderCode.replace('#', '').trim() : '';
+      if (cleanCode) {
+        const { error } = await supabase.from('orders').delete().eq('order_code', cleanCode);
+        if (error) {
+          console.error('Supabase delete by code error:', error);
+        }
       }
+
       if (orderId) {
         if (orderId.length === 36 && orderId.includes('-')) {
-          await supabase.from('orders').delete().eq('id', orderId);
+          const { error } = await supabase.from('orders').delete().eq('id', orderId);
+          if (error) {
+            console.error('Supabase delete by id error:', error);
+          }
         } else {
-          await supabase.from('orders').delete().eq('order_code', orderId);
+          const cleanId = orderId.replace('#', '').trim();
+          await supabase.from('orders').delete().eq('order_code', cleanId);
         }
-        return NextResponse.json({ success: true, message: `Đã xóa đơn ID ${orderId} trên PostgreSQL` });
       }
+
+      // Xóa khỏi cache tạm nếu có
+      if (fs.existsSync(CACHE_FILE)) {
+        try {
+          const raw = fs.readFileSync(CACHE_FILE, 'utf-8');
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) {
+            const remaining = list.filter((o: any) => o.orderCode !== cleanCode && o.id !== orderId);
+            fs.writeFileSync(CACHE_FILE, JSON.stringify(remaining, null, 2), 'utf-8');
+          }
+        } catch {}
+      }
+
+      return NextResponse.json({ success: true, message: 'Đã xóa đơn hàng thành công trên Supabase' });
     }
 
     return NextResponse.json({ success: false, error: 'Thiếu thông số xóa' }, { status: 400 });
