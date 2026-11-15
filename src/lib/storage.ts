@@ -175,20 +175,55 @@ export function saveOrders(orders: Order[]): void {
 export async function syncOrdersFromServer(): Promise<Order[]> {
   if (typeof window === 'undefined') return [];
   ensureStorageCleanVersion();
+  const localOrders = getStoredOrders();
+
   try {
     const res = await fetch('/api/orders');
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) {
-        const mapped = data.orders.map(recalculateOrder);
-        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(mapped));
-        return mapped;
+        const serverOrders = data.orders.map(recalculateOrder);
+
+        // Trường hợp 1: Server có đơn hàng
+        if (serverOrders.length > 0) {
+          // Merge thông minh: kết hợp server orders với các đơn local chưa kịp sync
+          const serverCodes = new Set(serverOrders.map((o: Order) => o.orderCode));
+          const localOnlyOrders = localOrders.filter((o: Order) => !serverCodes.has(o.orderCode));
+
+          const merged = [...localOnlyOrders, ...serverOrders];
+          localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
+
+          // Nếu có đơn local chưa có trên server, đẩy bổ sung lên server ngay lập tức
+          if (localOnlyOrders.length > 0) {
+            fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ orders: merged }),
+            }).catch(() => {});
+          }
+
+          return merged;
+        }
+
+        // Trường hợp 2: Server trả về mảng rỗng (0 đơn) nhưng Local đang có đơn
+        // TUYỆT ĐỐI KHÔNG XÓA ĐƠN LOCAL! Tự động đẩy đơn local lên server để đồng bộ!
+        if (localOrders.length > 0) {
+          fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orders: localOrders }),
+          }).catch(() => {});
+          return localOrders;
+        }
+
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
+        return [];
       }
     }
   } catch (err) {
     console.warn('Lỗi kết nối máy chủ đồng bộ, dùng dữ liệu nội bộ thiết bị', err);
   }
-  return getStoredOrders();
+  return localOrders;
 }
 
 // =========================================================
