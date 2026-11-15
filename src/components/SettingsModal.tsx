@@ -66,54 +66,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Body */}
           <form onSubmit={handleSubmit} className="p-3.5 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 text-xs">
-            {/* PHÂN QUYỀN TRUY CẬP */}
-            <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-3">
-              <h4 className="font-bold text-emerald-950 text-sm flex items-center gap-1.5">
-                <Shield className="w-4 h-4 text-emerald-700" /> Chế Độ Truy Cập & Phân Quyền
-              </h4>
-              <div className="grid grid-cols-2 gap-3">
-                <label
-                  onClick={() => setForm({ ...form, activeRole: 'admin' })}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
-                    form.activeRole === 'admin'
-                      ? 'bg-white border-emerald-600 shadow ring-2 ring-emerald-500/20'
-                      : 'bg-white/50 border-gray-200'
-                  }`}
-                >
-                  <div>
-                    <div className="font-bold text-emerald-950 flex items-center gap-1">
-                      <span>Quản Trị Viên (Admin)</span>
-                      {form.activeRole === 'admin' && <Check className="w-4 h-4 text-emerald-600 inline" />}
-                    </div>
-                    <p className="text-[11px] text-gray-500 mt-1">
-                      Toàn quyền: xem giá vốn HTX, tỷ suất lợi nhuận ròng, sửa bảng giá và quản trị đơn hàng.
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-800 mt-2">Dành cho Chủ vườn / Quản lý</span>
-                </label>
-
-                <label
-                  onClick={() => setForm({ ...form, activeRole: 'staff' })}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
-                    form.activeRole === 'staff'
-                      ? 'bg-white border-emerald-600 shadow ring-2 ring-emerald-500/20'
-                      : 'bg-white/50 border-gray-200'
-                  }`}
-                >
-                  <div>
-                    <div className="font-bold text-gray-800 flex items-center gap-1">
-                      <span>Nhân Viên Bán / Xuất Bill</span>
-                      {form.activeRole === 'staff' && <Check className="w-4 h-4 text-emerald-600 inline" />}
-                    </div>
-                    <p className="text-[11px] text-gray-500 mt-1">
-                      Ẩn hoàn toàn giá nhập HTX, nhà cung cấp và lợi nhuận. Chỉ thao tác tạo đơn, in bill K80 gửi khách.
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-bold text-amber-700 mt-2">An toàn khi mở trước mặt khách</span>
-                </label>
-              </div>
-            </div>
-
             {/* THÔNG TIN THƯƠNG HIỆU */}
             <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-3">
               <h4 className="font-bold text-gray-900 text-sm flex items-center gap-1.5">

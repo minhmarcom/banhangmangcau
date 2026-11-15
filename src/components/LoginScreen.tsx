@@ -48,15 +48,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         body: JSON.stringify({
           username: cleanUser,
           password: cleanPass,
-          staffCredentials: staffList.map((s) => ({
-            id: s.id,
-            name: s.name,
-            email: s.email,
-            phone: s.phone,
-            pinCode: s.pinCode,
-            role: s.role,
-            isActive: s.isActive,
-          })),
         }),
       });
 

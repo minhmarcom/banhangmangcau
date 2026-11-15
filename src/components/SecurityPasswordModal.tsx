@@ -1,7 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Lock, Eye, EyeOff, AlertTriangle, X, Check, Trash2, RotateCcw, Loader2 } from 'lucide-react';
+import { 
+  Lock, 
+  Eye, 
+  EyeOff, 
+  AlertTriangle, 
+  X, 
+  Check, 
+  Trash2, 
+  RotateCcw, 
+  Loader2,
+  Copy,
+  Send,
+  MessageCircle
+} from 'lucide-react';
+import { Order } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 
 interface SecurityPasswordModalProps {
   isOpen: boolean;
@@ -9,6 +24,7 @@ interface SecurityPasswordModalProps {
   description?: string;
   actionType?: 'delete_single' | 'delete_all' | 'reset_all';
   targetOrderCode?: string;
+  targetOrder?: Order | null;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -19,6 +35,7 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
   description,
   actionType = 'delete_single',
   targetOrderCode,
+  targetOrder,
   onClose,
   onConfirm,
 }) => {
@@ -26,6 +43,8 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [copiedZalo, setCopiedZalo] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -33,10 +52,39 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
       setError(null);
       setShowPassword(false);
       setIsLoading(false);
+      setDeleteReason('');
+      setCopiedZalo(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const orderCode = targetOrder?.orderCode || targetOrderCode || '';
+  const customerName = targetOrder?.customer?.name || 'Khách hàng';
+  const customerPhone = targetOrder?.customer?.phone || '';
+  const totalAmount = targetOrder?.totalPayableByCustomer ? formatCurrency(targetOrder.totalPayableByCustomer) : '';
+  const reason = deleteReason.trim() || 'Khách yêu cầu hủy / xóa đơn';
+
+  const getZaloMessage = () => {
+    return `Chào Admin TAYNA,
+Nhờ Admin hỗ trợ xóa giúp em đơn hàng này:
+- Mã đơn hàng: #${orderCode}
+- Khách hàng: ${customerName} (${customerPhone})
+${totalAmount ? `- Tổng tiền: ${totalAmount}\n` : ''}- Lý do: ${reason}
+Nhờ Admin duyệt xóa giùm em, xin cảm ơn!`;
+  };
+
+  const handleCopyZalo = () => {
+    const text = getZaloMessage();
+    navigator.clipboard.writeText(text);
+    setCopiedZalo(true);
+    setTimeout(() => setCopiedZalo(false), 3000);
+  };
+
+  const handleSendZalo = () => {
+    handleCopyZalo();
+    window.open('https://zalo.me/0584556556', '_blank');
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -137,11 +185,35 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
           </div>
         </div>
 
+        {/* Thông tin vắn tắt về đơn hàng đang xóa */}
+        {actionType === 'delete_single' && targetOrder && (
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500 font-medium">Mã đơn hàng:</span>
+              <span className="font-bold font-mono text-gray-900 bg-white px-2 py-0.5 rounded border border-gray-200">
+                #{targetOrder.orderCode}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500 font-medium">Khách hàng:</span>
+              <span className="font-bold text-gray-900">
+                {targetOrder.customer?.name} ({targetOrder.customer?.phone})
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500 font-medium">Tổng thanh toán:</span>
+              <span className="font-extrabold text-rose-700">
+                {formatCurrency(targetOrder.totalPayableByCustomer)}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Form nhập mật khẩu */}
         <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5">
-              Mật khẩu xác nhận:
+              Mật khẩu xác nhận xóa:
             </label>
 
             <div className="relative">
@@ -157,7 +229,7 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
                   setPassword(e.target.value);
                   setError(null);
                 }}
-                placeholder="Nhập mật khẩu để mở khóa..."
+                placeholder="Nhập mật khẩu để xóa trực tiếp..."
                 className={`w-full pl-9 pr-10 py-2.5 bg-gray-50 border rounded-xl text-xs font-medium focus:bg-white focus:outline-none transition-all ${
                   error
                     ? 'border-rose-400 focus:ring-2 focus:ring-rose-200 text-rose-900 bg-rose-50/30'
@@ -189,7 +261,7 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
               onClick={onClose}
               className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 active:scale-95 transition-all disabled:opacity-50"
             >
-              Hủy Bỏ
+              Đóng
             </button>
             <button
               type="submit"
@@ -205,6 +277,68 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
             </button>
           </div>
         </form>
+
+        {/* PHẦN NHỜ ADMIN XÓA DÙM QUA ZALO NẾU KHÔNG BIẾT MẬT KHẨU */}
+        {actionType === 'delete_single' && (
+          <div className="pt-2 border-t border-dashed border-gray-200">
+            <div className="p-3.5 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                  💬
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-bold text-blue-950 text-xs">
+                    Bạn không biết mật khẩu?
+                  </h4>
+                  <p className="text-[11px] text-blue-800 leading-tight">
+                    Nhờ Admin xóa giùm qua Zalo: <strong>0584556556</strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Nhập lý do (tùy chọn) */}
+              <div>
+                <input
+                  type="text"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Lý do xóa (VD: Khách hủy đơn, trùng đơn...)"
+                  className="w-full px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-gray-900"
+                />
+              </div>
+
+              {/* 2 nút: Copy Text & Mở Zalo */}
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleCopyZalo}
+                  className="flex-1 py-2 px-3 bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs active:scale-95"
+                  title="Sao chép toàn bộ thông tin đơn hàng để dán vào Zalo"
+                >
+                  {copiedZalo ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedZalo ? 'Đã sao chép!' : 'Copy nội dung'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSendZalo}
+                  className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs active:scale-95"
+                  title="Sao chép nội dung và mở Zalo 0584556556"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gửi Zalo 0584556556</span>
+                </button>
+              </div>
+
+              {copiedZalo && (
+                <div className="p-2 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-800 text-[11px] font-medium text-center animate-fade-in flex items-center justify-center gap-1">
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Đã sao chép nội dung! Bạn có thể dán vào Zalo gửi đến số <strong>0584556556</strong>.</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

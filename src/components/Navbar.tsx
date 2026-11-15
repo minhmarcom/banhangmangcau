@@ -117,15 +117,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
-              {/* Badge Nhân viên (Nhấn vào để mở Cài đặt / Thông tin tài khoản) */}
+              {/* Badge Quản Trị Viên */}
               <button
                 onClick={onOpenSettings}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1 transition-all border shadow-2xs active:scale-95 ${roleBadge.color}`}
-                title="Tài khoản đang đăng nhập & Cài đặt"
+                className="px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1 transition-all border shadow-2xs active:scale-95 bg-emerald-50 text-emerald-950 border-emerald-200"
+                title="Tài khoản Admin TAYNA & Cài đặt"
               >
-                <User className="w-3.5 h-3.5 shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
                 <span className="truncate max-w-[85px] sm:max-w-none">
-                  {currentStaff ? currentStaff.name.split(' ')[0] : 'Admin'}
+                  Admin TAYNA
                 </span>
               </button>
 

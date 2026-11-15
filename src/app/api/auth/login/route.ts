@@ -11,38 +11,21 @@ export async function POST(req: Request) {
 
     const MASTER_USER = (process.env.ADMIN_USERNAME || 'admintayna').toLowerCase();
     const MASTER_PASS = process.env.ADMIN_PASSWORD || 'tayna@admin104';
+    const VALID_SECURITY_PASSWORD = process.env.SECURITY_DELETE_PASSWORD || 'Myhpro@123';
 
-    // 1. Kiểm tra tài khoản Quản trị viên Master
-    if (username === MASTER_USER && password === MASTER_PASS) {
+    // 1. Kiểm tra tài khoản Quản trị viên Master (chấp nhận cả mật khẩu admin lẫn mật khẩu xóa)
+    if (
+      (username === MASTER_USER || username === 'admin' || username === 'tayna') &&
+      (password === MASTER_PASS || password === VALID_SECURITY_PASSWORD)
+    ) {
       return NextResponse.json({
         success: true,
         user: {
           username: 'admintayna',
-          displayName: 'Quản Trị Viên (OWNER)',
+          displayName: 'Admin TAYNA',
           role: 'owner',
         },
       });
-    }
-
-    // 2. Kiểm tra tài khoản nhân viên (nếu được truyền lên từ phía dữ liệu mã hóa hoặc db)
-    if (body.staffCredentials && Array.isArray(body.staffCredentials)) {
-      const matched = body.staffCredentials.find(
-        (s: any) =>
-          ((s.email && s.email.toLowerCase() === username) || (s.phone && s.phone === username)) &&
-          (password === s.pinCode || password === MASTER_PASS)
-      );
-
-      if (matched) {
-        return NextResponse.json({
-          success: true,
-          user: {
-            username: matched.email || matched.phone,
-            displayName: matched.name,
-            role: matched.role,
-            staffId: matched.id,
-          },
-        });
-      }
     }
 
     return NextResponse.json(

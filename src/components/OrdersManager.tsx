@@ -134,12 +134,6 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   }, [filteredOrders, currentPage]);
 
   const handleDeleteClick = (order: Order) => {
-    // Không cho nhân viên xóa đơn đã hoàn tất
-    if (!isOwner && (order.status === 'delivered' || order.paymentStatus === 'fully_paid')) {
-      alert('Chỉ Chủ doanh nghiệp (Owner) mới có quyền xoá đơn hàng đã hoàn tất!');
-      return;
-    }
-
     setSecurityModal({
       isOpen: true,
       actionType: 'delete_single',
@@ -395,6 +389,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
         isOpen={securityModal.isOpen}
         actionType={securityModal.actionType}
         targetOrderCode={securityModal.targetOrder?.orderCode}
+        targetOrder={securityModal.targetOrder}
         onClose={() => setSecurityModal({ ...securityModal, isOpen: false })}
         onConfirm={handleConfirmSecurityAction}
         title={

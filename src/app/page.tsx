@@ -141,10 +141,18 @@ export default function Home() {
           setCurrentSession(parsed);
           setIsAuthenticated(true);
         } else {
-          setIsAuthenticated(false);
+          // Tự động khởi tạo phiên Admin duy nhất (xoá bỏ phân quyền & rào cản truy cập)
+          const defaultSession = {
+            username: 'admintayna',
+            displayName: 'Admin TAYNA',
+            role: 'owner',
+          };
+          localStorage.setItem('tayna_auth_session', JSON.stringify(defaultSession));
+          setCurrentSession(defaultSession);
+          setIsAuthenticated(true);
         }
       } catch {
-        setIsAuthenticated(false);
+        setIsAuthenticated(true);
       }
     }
 
@@ -178,22 +186,24 @@ export default function Home() {
     setIsAuthenticated(false);
   };
 
-  // Xác định thông tin nhân viên & phân quyền bảo mật hiện tại
-  const currentStaff = (currentSession?.staffId ? staffList.find(s => s.id === currentSession.staffId) : null) || 
-    staffList.find(s => s.id === settings.currentStaffId) || staffList[0] || {
+  // Hệ thống dùng 1 tài khoản quản trị duy nhất - toàn quyền truy cập
+  const currentStaff: StaffMember = {
     id: 'staff-owner-1',
     name: currentSession?.displayName || 'Admin TAYNA',
-    role: (currentSession?.role as UserRole) || 'owner',
+    email: 'admin@mangcaubaden.vn',
+    phone: '0584556556',
+    role: 'owner',
     canViewCost: true,
     canViewProfit: true,
     canDeleteOrders: true,
     isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
   };
 
-  const currentRole: UserRole = (currentSession?.role as UserRole) || currentStaff.role || 'owner';
-  const isAdmin = currentRole === 'owner' || currentRole === 'manager';
-  const canViewCost = currentStaff.canViewCost ?? (currentRole === 'owner' || currentRole === 'manager' || currentRole === 'accountant');
-  const canViewProfit = currentStaff.canViewProfit ?? (currentRole === 'owner' || currentRole === 'manager' || currentRole === 'accountant');
+  const currentRole: UserRole = 'owner';
+  const isAdmin = true;
+  const canViewCost = true;
+  const canViewProfit = true;
 
   // 1. Lưu đơn hàng
   const handleSaveOrder = (newOrUpdatedOrder: Order) => {

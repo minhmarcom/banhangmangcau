@@ -99,7 +99,6 @@ export const MoreView: React.FC<MoreViewProps> = ({
   const menuItems = [
     { id: 'customers', label: 'Khách hàng', icon: Users, desc: `${customers.length} khách hàng`, badge: null },
     { id: 'vault', label: 'Biên lai', icon: Receipt, desc: 'Kho biên lai & phiếu giao', badge: null },
-    { id: 'staff', label: 'Nhân sự', icon: ShieldCheck, desc: `${staffList.length} nhân sự`, badge: null },
     { id: 'logs', label: 'Nhật ký', icon: ClipboardList, desc: 'Lịch sử hoạt động', badge: null },
     { id: 'settings', label: 'Cài đặt', icon: Settings, desc: 'Cấu hình cửa hàng', badge: null },
   ];
