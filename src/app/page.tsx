@@ -594,6 +594,11 @@ export default function Home() {
         onOpenK80Bill={(o) => setSelectedOrderForK80(o)}
         onOpenBankOcr={(o) => setSelectedOrderForBankOcr(o)}
         onOpenHTXSlipOcr={(o) => setSelectedOrderForHTX(o)}
+        onOrderUpdated={(updatedOrder) => {
+          setSelectedOrderForDetail(updatedOrder);
+          setOrders(prev => prev.map(o => o.id === updatedOrder.id ? updatedOrder : o));
+        }}
+        settings={settings}
         isAdmin={canViewCost}
       />
 

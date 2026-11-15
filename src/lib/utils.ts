@@ -72,15 +72,18 @@ export function getOrderStatusBadge(status: OrderStatus) {
 export function getPaymentStatusBadge(status: PaymentStatus) {
   switch (status) {
     case 'unpaid':
-      return { label: 'Chưa đặt cọc', color: 'bg-rose-50 text-rose-700 border-rose-200' };
+      return { label: 'Chưa thanh toán', color: 'bg-rose-50 text-rose-700 border-rose-200' };
+    case 'partially_paid':
     case 'partial_deposit':
-      return { label: 'Đã cọc một phần', color: 'bg-amber-50 text-amber-700 border-amber-200' };
     case 'partial_paid':
-      return { label: 'Đã thanh toán một phần', color: 'bg-blue-50 text-blue-700 border-blue-200' };
+      return { label: 'Đã cọc / Trả 1 phần', color: 'bg-amber-50 text-amber-700 border-amber-200' };
+    case 'paid':
     case 'fully_paid':
       return { label: 'Đã thanh toán đủ', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    case 'overpaid':
+      return { label: 'Thanh toán thừa', color: 'bg-purple-50 text-purple-700 border-purple-200' };
     case 'refunded':
-      return { label: 'Đã hoàn tiền', color: 'bg-purple-50 text-purple-700 border-purple-200' };
+      return { label: 'Đã hoàn tiền', color: 'bg-slate-100 text-slate-700 border-slate-300' };
     default:
       return { label: status, color: 'bg-gray-50 text-gray-700 border-gray-200' };
   }
@@ -151,4 +154,82 @@ export async function compressImage(file: File, maxWidth = 1200, quality = 0.75)
     };
     reader.onerror = (error) => reject(error);
   });
+}
+
+export function getFulfillmentBadge(status: string | undefined) {
+  switch (status) {
+    case 'pending_confirmation':
+    case 'pending':
+      return { label: 'Chờ xác nhận', color: 'bg-amber-100 text-amber-900 border-amber-300' };
+    case 'confirmed':
+    case 'deposited':
+      return { label: 'Đã xác nhận', color: 'bg-teal-100 text-teal-900 border-teal-300' };
+    case 'preparing':
+    case 'awaiting_shipment':
+      return { label: 'Đang chuẩn bị', color: 'bg-blue-100 text-blue-900 border-blue-300' };
+    case 'packing':
+      return { label: 'Đang đóng thùng', color: 'bg-indigo-100 text-indigo-900 border-indigo-300' };
+    case 'shipping':
+      return { label: 'Đang giao hàng', color: 'bg-purple-100 text-purple-900 border-purple-300' };
+    case 'delivered':
+      return { label: 'Đã giao hàng', color: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
+    case 'cancelled':
+      return { label: 'Đã hủy đơn', color: 'bg-rose-100 text-rose-900 border-rose-300' };
+    default:
+      return { label: status || 'Chờ xác nhận', color: 'bg-gray-100 text-gray-800 border-gray-300' };
+  }
+}
+
+// Chuyển đổi số tiền thành chữ tiếng Việt chuẩn cho Phiếu Thu
+export function numberToWordsVietnamese(num: number | undefined | null): string {
+  if (!num || num === 0) return 'Không đồng';
+  const digits = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+  const units = ['', 'nghìn', 'triệu', 'tỷ'];
+
+  function readThreeDigits(n: number, full: boolean): string {
+    const hundred = Math.floor(n / 100);
+    const remainder = n % 100;
+    const ten = Math.floor(remainder / 10);
+    const unit = remainder % 10;
+    let res = '';
+
+    if (hundred > 0 || full) {
+      res += digits[hundred] + ' trăm ';
+      if (ten === 0 && unit > 0) res += 'lẻ ';
+    }
+
+    if (ten > 0) {
+      if (ten === 1) res += 'mười ';
+      else res += digits[ten] + ' mươi ';
+    }
+
+    if (unit > 0) {
+      if (ten > 1 && unit === 1) res += 'mốt ';
+      else if (ten > 0 && unit === 5) res += 'lăm ';
+      else res += digits[unit] + ' ';
+    }
+
+    return res.trim();
+  }
+
+  const str = Math.floor(Math.abs(num)).toString();
+  const groups: string[] = [];
+  for (let i = str.length; i > 0; i -= 3) {
+    groups.unshift(str.substring(Math.max(0, i - 3), i));
+  }
+
+  let text = '';
+  for (let i = 0; i < groups.length; i++) {
+    const val = parseInt(groups[i], 10);
+    if (val > 0) {
+      const read = readThreeDigits(val, i > 0);
+      const unitIndex = groups.length - 1 - i;
+      text += read + ' ' + (units[unitIndex] || '') + ' ';
+    }
+  }
+
+  text = text.trim();
+  if (!text) return 'Không đồng';
+  // Viết hoa chữ cái đầu và thêm "đồng"
+  return text.charAt(0).toUpperCase() + text.slice(1) + ' đồng';
 }

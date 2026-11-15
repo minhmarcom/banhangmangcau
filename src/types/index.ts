@@ -1,21 +1,28 @@
 export type OrderStatus = 
-  | 'pending'              // Chờ xác nhận
-  | 'awaiting_deposit'     // Chờ đặt cọc
-  | 'deposited'            // Đã đặt cọc
-  | 'awaiting_shipment'    // Chờ giao (đang đóng thùng)
-  | 'shipping'             // Đang giao
-  | 'delivered'            // Đã giao
-  | 'fully_paid'           // Đã thanh toán đủ
-  | 'cancelled'            // Đã hủy
+  | 'pending_confirmation' // Chuẩn Phương án A: Chờ xác nhận
+  | 'confirmed'            // Chuẩn Phương án A: Đã xác nhận
+  | 'preparing'            // Chuẩn Phương án A: Đang chuẩn bị hàng
+  | 'packing'              // Chuẩn Phương án A: Đang đóng thùng
+  | 'shipping'             // Chuẩn Phương án A: Đang giao hàng
+  | 'delivered'            // Chuẩn Phương án A: Đã giao hàng
+  | 'cancelled'            // Chuẩn Phương án A: Đã hủy đơn
+  | 'pending'              // Tương thích ngược: Chờ xác nhận
+  | 'awaiting_deposit'     // Tương thích ngược: Chờ đặt cọc
+  | 'deposited'            // Tương thích ngược: Đã đặt cọc
+  | 'awaiting_shipment'    // Tương thích ngược: Chờ giao (đang đóng thùng)
+  | 'fully_paid'           // Tương thích ngược: Đã thanh toán đủ
   | 'processing'           // Tương thích ngược: Đang chuẩn bị
   | 'refunded'             // Tương thích ngược: Hoàn tiền
   | 'deleted';             // Đã xóa (loại khỏi mọi báo cáo & doanh thu)
 
 export type PaymentStatus = 
   | 'unpaid'            // Chưa đặt cọc / Chưa thanh toán
-  | 'partial_deposit'   // Đã cọc một phần
-  | 'partial_paid'      // Đã thanh toán một phần
-  | 'fully_paid'        // Đã thanh toán đủ
+  | 'partially_paid'    // Đã đặt cọc hoặc thanh toán một phần (Chuẩn Phương Án A)
+  | 'paid'              // Đã thanh toán đủ (Chuẩn Phương Án A)
+  | 'overpaid'          // Thanh toán thừa (Chuẩn Phương Án A)
+  | 'partial_deposit'   // Tương thích ngược: Đã cọc một phần
+  | 'partial_paid'      // Tương thích ngược: Đã thanh toán một phần
+  | 'fully_paid'        // Tương thích ngược: Đã thanh toán đủ
   | 'refunded';         // Hoàn tiền
 
 export type ShippingPayer = 'customer' | 'tayna' | 'free_promo';
