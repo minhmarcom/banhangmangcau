@@ -273,6 +273,30 @@ export function getStoredPricingTiers(): PricingTier[] {
 export function savePricingTiers(tiers: PricingTier[]): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEYS.PRICING_TIERS, JSON.stringify(tiers));
+  // Đồng bộ tức thời lên Supabase
+  fetch('/api/pricing', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pricingTiers: tiers }),
+  }).catch(() => {});
+}
+
+export async function syncPricingTiersFromServer(): Promise<PricingTier[]> {
+  if (typeof window === 'undefined') return DEFAULT_PRICING_TIERS;
+  const local = getStoredPricingTiers();
+  try {
+    const res = await fetch('/api/pricing');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.pricingTiers) && data.pricingTiers.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.PRICING_TIERS, JSON.stringify(data.pricingTiers));
+        return data.pricingTiers;
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi đồng bộ bảng giá từ máy chủ:', err);
+  }
+  return local;
 }
 
 export function getStoredPricingHistory(): PricingHistory[] {
@@ -310,6 +334,31 @@ export function getStoredSettings(): SystemSettings {
 export function saveSettings(settings: SystemSettings): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  // Đồng bộ tức thời lên Supabase để Mobile và PC luôn có cùng cấu hình
+  fetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings }),
+  }).catch(() => {});
+}
+
+export async function syncSettingsFromServer(): Promise<SystemSettings> {
+  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+  const local = getStoredSettings();
+  try {
+    const res = await fetch('/api/settings');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && data.settings) {
+        const merged = { ...DEFAULT_SETTINGS, ...data.settings };
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+        return merged;
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi đồng bộ cấu hình hệ thống từ máy chủ:', err);
+  }
+  return local;
 }
 
 // =========================================================

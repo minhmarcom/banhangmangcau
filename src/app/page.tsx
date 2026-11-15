@@ -37,7 +37,9 @@ import {
   recalculateOrder,
   syncOrdersFromServer,
   saveOrdersLocalOnly,
-  recordDeletedOrder
+  recordDeletedOrder,
+  syncSettingsFromServer,
+  syncPricingTiersFromServer
 } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
@@ -111,20 +113,45 @@ export default function Home() {
       setCustomers(extractCustomersFromOrders(syncedOrders));
     });
 
-    // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime)
+    syncSettingsFromServer().then((syncedSettings) => {
+      setSettings(syncedSettings);
+    });
+
+    syncPricingTiersFromServer().then((syncedTiers) => {
+      setPricingTiers(syncedTiers);
+    });
+
+    // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime toàn hệ thống)
     let channel: any = null;
     try {
       if (supabase) {
         channel = supabase
-          .channel('realtime:orders')
+          .channel('realtime:all_sync')
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'orders' },
             () => {
-              // Khi có bất kỳ thiết bị nào tạo/sửa/xóa đơn, tự động kéo dữ liệu mới về ngay
               syncOrdersFromServer().then((synced) => {
                 setOrders(synced);
                 setCustomers(extractCustomersFromOrders(synced));
+              }).catch(() => {});
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'system_settings' },
+            () => {
+              syncSettingsFromServer().then((syncedSettings) => {
+                setSettings(syncedSettings);
+              }).catch(() => {});
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'pricing_tiers' },
+            () => {
+              syncPricingTiersFromServer().then((syncedTiers) => {
+                setPricingTiers(syncedTiers);
               }).catch(() => {});
             }
           )
