@@ -1,13 +1,5 @@
 import { PricingTier, SystemSettings, Order, StaffMember, ActivityLog } from '@/types';
 
-export const SECURITY_DELETE_PASSWORD = 'Myhpro@123';
-
-export const MASTER_LOGIN_CREDENTIALS = {
-  username: 'admintayna',
-  password: 'tayna@admin104',
-  displayName: 'Quản Trị Viên TAYNA',
-  role: 'owner' as const,
-};
 
 export const DEFAULT_SETTINGS: SystemSettings = {
   brandName: 'TAYNA – MÃNG CẦU BÀ ĐEN',

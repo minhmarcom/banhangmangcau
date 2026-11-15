@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { SECURITY_DELETE_PASSWORD } from '@/lib/constants';
-import { Lock, Eye, EyeOff, AlertTriangle, X, Check, Trash2, RotateCcw } from 'lucide-react';
+import { Lock, Eye, EyeOff, AlertTriangle, X, Check, Trash2, RotateCcw, Loader2 } from 'lucide-react';
 
 interface SecurityPasswordModalProps {
   isOpen: boolean;
@@ -26,34 +25,51 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setPassword('');
       setError(null);
       setShowPassword(false);
+      setIsLoading(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
     if (!password.trim()) {
-      setError('Vui lòng nhập mật khẩu bảo mật!');
+      setError('Vui lòng nhập mật khẩu xác nhận!');
       return;
     }
 
-    if (password !== SECURITY_DELETE_PASSWORD) {
-      setError('Mật khẩu không chính xác! Không cho phép xoá đơn hàng.');
-      return;
-    }
-
-    // Mật khẩu đúng
+    setIsLoading(true);
     setError(null);
-    onConfirm();
-    onClose();
+
+    try {
+      const res = await fetch('/api/auth/verify-security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: password.trim() }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsLoading(false);
+        setError(null);
+        onConfirm();
+        onClose();
+      } else {
+        setIsLoading(false);
+        setError(data.error || 'Mật khẩu bảo mật không chính xác!');
+      }
+    } catch {
+      setIsLoading(false);
+      setError('Không thể kết nối đến máy chủ bảo mật.');
+    }
   };
 
   const getActionBadge = () => {
@@ -124,9 +140,8 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
         {/* Form nhập mật khẩu */}
         <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center justify-between">
-              <span>Mật khẩu bảo mật quản trị:</span>
-              <span className="text-[10px] text-gray-400 font-normal">Gợi ý: Myhpro@123</span>
+            <label className="block text-xs font-bold text-gray-700 mb-1.5">
+              Mật khẩu xác nhận:
             </label>
 
             <div className="relative">
@@ -136,6 +151,7 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
               <input
                 type={showPassword ? 'text' : 'password'}
                 autoFocus
+                disabled={isLoading}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -169,16 +185,22 @@ export const SecurityPasswordModal: React.FC<SecurityPasswordModalProps> = ({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
             <button
               type="button"
+              disabled={isLoading}
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 active:scale-95 transition-all"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 active:scale-95 transition-all disabled:opacity-50"
             >
               Hủy Bỏ
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-black text-white bg-rose-600 hover:bg-rose-700 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
+              disabled={isLoading}
+              className="px-4 py-2 rounded-xl text-xs font-black text-white bg-rose-600 hover:bg-rose-700 active:scale-95 transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Check className="w-4 h-4" />
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Check className="w-4 h-4" />
+              )}
               <span>{config.btnText}</span>
             </button>
           </div>

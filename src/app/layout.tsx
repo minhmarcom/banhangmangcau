@@ -2,9 +2,21 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TAYNA – MÃNG CẦU BÀ ĐEN | Quản Lý Kinh Doanh & In Bill K80',
-  description: 'Hệ thống quản lý kinh doanh chuyên nghiệp dành cho thương hiệu TAYNA – Mãng Cầu Bà Đen Tây Ninh. Tự động tính doanh thu, giá vốn HTX, lợi nhuận và xuất phiếu in nhiệt K80.',
-  keywords: 'tayna, mang cau ba den, tay ninh, quan ly don hang, in bill k80, gia von htx',
+  title: 'Hệ Thống Nội Bộ',
+  description: undefined,
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'none',
+      'max-snippet': -1,
+    },
+  },
 };
 
 export default function RootLayout({
@@ -14,7 +26,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi">
-      <body className="min-h-screen bg-slate-50 text-slate-900">
+      <head>
+        <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+        <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
+      </head>
+      <body className="min-h-screen bg-slate-900 text-slate-100">
         {children}
       </body>
     </html>
