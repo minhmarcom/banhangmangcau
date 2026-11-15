@@ -38,6 +38,7 @@ import {
   syncOrdersFromServer
 } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
+import { DEFAULT_SETTINGS } from '@/lib/constants';
 
 import { Navbar } from '@/components/Navbar';
 import { DashboardView } from '@/components/DashboardView';
@@ -72,7 +73,7 @@ export default function Home() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [pricingTiers, setPricingTiers] = useState<PricingTier[]>([]);
   const [pricingHistory, setPricingHistory] = useState<PricingHistory[]>([]);
-  const [settings, setSettings] = useState<SystemSettings>(getStoredSettings());
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -110,38 +111,50 @@ export default function Home() {
 
     // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime)
     let channel: any = null;
-    if (supabase) {
-      channel = supabase
-        .channel('realtime:orders')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'orders' },
-          () => {
-            // Khi có bất kỳ thiết bị nào tạo/sửa/xóa đơn, tự động kéo dữ liệu mới về ngay
-            syncOrdersFromServer().then((synced) => {
-              setOrders(synced);
-              setCustomers(extractCustomersFromOrders(synced));
-            });
-          }
-        )
-        .subscribe();
+    try {
+      if (supabase) {
+        channel = supabase
+          .channel('realtime:orders')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'orders' },
+            () => {
+              // Khi có bất kỳ thiết bị nào tạo/sửa/xóa đơn, tự động kéo dữ liệu mới về ngay
+              syncOrdersFromServer().then((synced) => {
+                setOrders(synced);
+                setCustomers(extractCustomersFromOrders(synced));
+              }).catch(() => {});
+            }
+          )
+          .subscribe();
+      }
+    } catch (realtimeErr) {
+      console.warn('Realtime subscription skipped:', realtimeErr);
     }
 
     // Kiểm tra phiên đăng nhập đã lưu
     if (typeof window !== 'undefined') {
-      const savedSession = localStorage.getItem('tayna_auth_session') || sessionStorage.getItem('tayna_auth_session');
-      if (savedSession) {
-        try {
+      try {
+        const savedSession = localStorage.getItem('tayna_auth_session') || sessionStorage.getItem('tayna_auth_session');
+        if (savedSession) {
           const parsed = JSON.parse(savedSession);
           setCurrentSession(parsed);
           setIsAuthenticated(true);
-        } catch {
+        } else {
           setIsAuthenticated(false);
         }
-      } else {
+      } catch {
         setIsAuthenticated(false);
       }
     }
+
+    return () => {
+      if (channel && supabase) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
   }, []);
 
   const handleLoginSuccess = (session: {
