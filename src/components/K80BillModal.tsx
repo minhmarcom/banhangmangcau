@@ -42,7 +42,6 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const [capturedImageUrl, setCapturedImageUrl] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProvisional, setIsProvisional] = useState<boolean>(true);
-  const [showBankQr, setShowBankQr] = useState<boolean>(true);
   const printContentRef = useRef<HTMLDivElement>(null);
 
   if (!isOpen || !order) return null;
@@ -54,6 +53,8 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const depositTotal = depositPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const additionalTotal = additionalPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const totalPaid = depositTotal + additionalTotal;
+  const paymentAmount = order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer;
+  const transferMemo = order.orderCode.startsWith('TAYNA') ? order.orderCode : `TAYNA ${order.orderCode}`;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -129,11 +130,11 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
 
   const handleShareZalo = () => {
     const paymentAmount = order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer;
+    const transferMemo = order.orderCode.startsWith('TAYNA') ? order.orderCode : `TAYNA ${order.orderCode}`;
     const text = `🍈 TAYNA - MÃNG CẦU BÀ ĐEN TÂY NINH
 Hotline: ${settings.brandHotline} | Website: ${settings.brandWebsite}
-Trụ sở: ${settings.brandAddress}
 ----------------------------------------
-${isProvisional ? '📄 HÓA ĐƠN TẠM TÍNH / BÁO GIÁ' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}: #${order.orderCode}
+${isProvisional ? '📄 HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}: #${order.orderCode}
 👤 Khách hàng: ${order.customer?.name}
 📞 SĐT: ${order.customer?.phone}
 📍 Địa chỉ: ${order.customer?.address || 'Tại vườn / Tự nhận'}
@@ -145,16 +146,15 @@ ${order.items.map((i, idx) => `${idx + 1}. ${i.productName} (${i.packageSpec})\n
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
 - TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
-- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}
-👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(order.remainingBalance)}
-${showBankQr ? `
+${totalPaid > 0 ? `- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}\n` : ''}👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer)}
+
 ----------------------------------------
 💳 THÔNG TIN CHUYỂN KHOẢN (MBBANK):
-- Ngân hàng: MBBank (Ngân Hàng Quân Đội)
+- Ngân hàng: MBBank (Quân Đội)
 - Số tài khoản: 90907215521
 - Chủ tài khoản: HO KINH DOANH TAYNA
-- Số tiền cần chuyển: ${formatCurrency(paymentAmount)}
-- Cú pháp CK: TAYNA ${order.orderCode}` : ''}
+- Số tiền: ${formatCurrency(paymentAmount)}
+- Nội dung CK: ${transferMemo}
 
 ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành cảm ơn Quý khách!`;
 
@@ -191,14 +191,11 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
 
         {/* Thanh chọn loại hóa đơn: Tạm tính (Báo giá) / Xác nhận đơn */}
         <div className="bg-emerald-900/10 px-3 sm:px-5 py-2 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1 text-xs">
+          <div className="flex items-center gap-1.5 text-xs">
             <button
               type="button"
-              onClick={() => {
-                setIsProvisional(true);
-                setShowBankQr(true);
-              }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              onClick={() => setIsProvisional(true)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 isProvisional
                   ? 'bg-emerald-800 text-white shadow-xs'
                   : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -209,7 +206,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             <button
               type="button"
               onClick={() => setIsProvisional(false)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 !isProvisional
                   ? 'bg-emerald-800 text-white shadow-xs'
                   : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -218,16 +215,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
               🧾 Phiếu Xác Nhận
             </button>
           </div>
-
-          <label className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-950 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showBankQr}
-              onChange={(e) => setShowBankQr(e.target.checked)}
-              className="w-3.5 h-3.5 rounded text-emerald-800 focus:ring-emerald-500"
-            />
-            <span className="hidden sm:inline">Hiện QR</span> MBBank
-          </label>
+          <span className="text-[11px] text-emerald-900 font-medium">Khổ in K80 chuẩn</span>
         </div>
 
         {/* Thông báo Toast ngắn khi sao chép / chụp ảnh */}
@@ -248,107 +236,84 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
           <div
             id="tayna-k80-bill"
             ref={printContentRef}
-            className="w-[80mm] max-w-[80mm] min-w-[80mm] bg-white px-3.5 py-4 text-gray-900 shadow-md font-sans text-[12px] leading-snug border border-gray-200 select-text rounded-sm"
-            style={{ width: '80mm', maxWidth: '80mm', minWidth: '80mm', height: 'auto' }}
+            className="w-[80mm] max-w-[80mm] min-w-[80mm] bg-white px-3 py-3.5 text-gray-900 shadow-md font-sans text-[11px] leading-tight border border-gray-200 select-text rounded-sm"
+            style={{ width: '80mm', maxWidth: '80mm', minWidth: '80mm', height: 'auto', boxSizing: 'border-box' }}
           >
-            {/* 1. THƯƠNG HIỆU & ĐỊA CHỈ TRỤ SỞ */}
-            <div className="text-center pb-2.5 border-b border-dashed border-gray-400">
-              {/* Logo TAYNA cách điệu */}
-              <div className="flex justify-center mb-1">
-                <div className="w-10 h-10 rounded-full bg-emerald-800 text-white flex items-center justify-center font-black text-base shadow-sm ring-2 ring-emerald-200">
-                  TN
-                </div>
-              </div>
-              <h1 className="text-[14px] font-black tracking-tight text-emerald-950 uppercase leading-tight">
-                {settings.brandName || 'TAYNA - MÃNG CẦU BÀ ĐEN'}
+            {/* 1. THƯƠNG HIỆU (GỌN GÀNG, KHÔNG DÙNG LOGO CỒNG KỀNH) */}
+            <div className="text-center pb-2 border-b border-dashed border-gray-300">
+              <h1 className="text-[13px] font-black tracking-tight text-emerald-950 uppercase leading-snug">
+                {settings.brandName || 'TAYNA – MÃNG CẦU BÀ ĐEN'}
               </h1>
-              <p className="text-[10px] text-emerald-800 font-semibold italic mt-0.5">
-                {settings.brandTagline || 'Đặc Sản Tây Ninh Tươi Ngon'}
+              <p className="text-[9.5px] text-emerald-800 font-semibold italic">
+                {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
               </p>
-              
-              {/* Địa chỉ trụ sở rõ ràng, đẹp mắt */}
-              <div className="mt-1.5 pt-1 border-t border-gray-100 text-[9.5px] text-gray-600 leading-tight space-y-0.5">
-                <div className="flex items-center justify-center gap-1 font-medium text-gray-800">
-                  <MapPin className="w-2.5 h-2.5 text-emerald-700 shrink-0 inline" />
-                  <span>{settings.brandAddress}</span>
-                </div>
-                <div className="flex items-center justify-center gap-1 text-gray-600">
-                  <Phone className="w-2.5 h-2.5 text-emerald-700 shrink-0 inline" />
-                  <span>Hotline: <strong className="text-gray-900">{settings.brandHotline}</strong></span>
-                  {settings.brandWebsite && (
-                    <span className="text-gray-400">• {settings.brandWebsite}</span>
-                  )}
-                </div>
+              <div className="mt-1 text-[9px] text-gray-600 flex items-center justify-center gap-1.5 flex-wrap">
+                <span>Hotline: <strong className="text-gray-900 font-bold">{settings.brandHotline}</strong></span>
+                {settings.brandWebsite && (
+                  <span>• {settings.brandWebsite}</span>
+                )}
               </div>
             </div>
 
             {/* 2. TIÊU ĐỀ PHIẾU BÁN HÀNG */}
-            <div className="text-center my-2.5">
-              <h2 className="text-[13px] font-black uppercase tracking-wider text-emerald-950">
+            <div className="text-center my-2">
+              <div className="text-[12px] font-black uppercase tracking-wider text-emerald-950">
                 {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀNG'}
-              </h2>
-              <div className="inline-block mt-0.5 px-2 py-0.5 bg-gray-100 rounded text-[11px] font-mono font-bold text-gray-800 border border-gray-200">
+              </div>
+              <div className="inline-block mt-0.5 px-2 py-0.5 bg-gray-100 rounded text-[10.5px] font-mono font-bold text-gray-800 border border-gray-200">
                 MÃ: #{order.orderCode}
               </div>
-              <div className="flex justify-between text-[9.5px] text-gray-500 px-1 mt-1 font-medium">
+              <div className="flex justify-between text-[9px] text-gray-500 px-0.5 mt-1 font-medium">
                 <span>Đặt: {formatDate(order.createdAt)}</span>
                 <span className="font-semibold text-emerald-900">Giao: {formatDate(order.expectedDeliveryDate)}</span>
               </div>
             </div>
 
-            {/* 3. THÔNG TIN KHÁCH HÀNG & ĐỊA CHỈ NHẬN HÀNG (CĂN CHỈNH ĐẸP, RÕ RÀNG) */}
-            <div className="border-t border-b border-dashed border-gray-400 py-2 text-[10.5px] space-y-1 bg-emerald-50/30 px-1.5 rounded-sm my-1.5">
-              <div className="flex justify-between items-baseline">
-                <span className="text-gray-600 shrink-0 font-medium">Khách hàng:</span>
-                <span className="font-bold text-gray-950 text-right">{order.customer?.name}</span>
+            {/* 3. THÔNG TIN KHÁCH HÀNG */}
+            <div className="border-t border-b border-dashed border-gray-300 py-1.5 text-[10px] space-y-0.5 my-1.5">
+              <div className="flex justify-between items-baseline gap-2">
+                <span className="text-gray-500 shrink-0 font-medium">Khách hàng:</span>
+                <span className="font-bold text-gray-950 text-right truncate">{order.customer?.name}</span>
               </div>
 
-              <div className="flex justify-between items-baseline">
-                <span className="text-gray-600 shrink-0 font-medium">Điện thoại:</span>
+              <div className="flex justify-between items-baseline gap-2">
+                <span className="text-gray-500 shrink-0 font-medium">Điện thoại:</span>
                 <span className="font-bold text-gray-900 text-right font-mono">{order.customer?.phone}</span>
               </div>
 
-              {/* Địa chỉ giao hàng được làm nổi bật, ngắt dòng rõ nét cho nhà xe / shipper */}
-              <div className="pt-0.5 border-t border-gray-200/80">
-                <div className="text-gray-600 font-medium flex items-center gap-1 mb-0.5">
-                  <MapPin className="w-2.5 h-2.5 text-emerald-700" />
-                  <span>Địa chỉ nhận hàng:</span>
-                </div>
-                <div className="font-semibold text-gray-950 text-[11px] pl-3.5 leading-snug break-words">
+              <div className="flex justify-between items-start gap-2 pt-0.5 border-t border-gray-100">
+                <span className="text-gray-500 shrink-0 font-medium">Địa chỉ nhận:</span>
+                <span className="font-semibold text-gray-900 text-right break-words leading-tight">
                   {order.customer?.address || 'Nhận tại vườn / Tự nhận hàng'}
-                </div>
+                </span>
               </div>
             </div>
 
-            {/* 4. CHI TIẾT SẢN PHẨM */}
-            <div className="py-1.5">
-              {/* Header bảng */}
-              <div className="grid grid-cols-12 font-bold text-[10px] pb-1 border-b border-gray-300 text-gray-700 uppercase tracking-tight">
-                <span className="col-span-6">Sản phẩm / Quy cách</span>
-                <span className="col-span-2 text-center">SL</span>
-                <span className="col-span-4 text-right">Thành tiền</span>
+            {/* 4. CHI TIẾT SẢN PHẨM (BỐ CỤC 2 DÒNG GỌN GÀNG, KHÔNG LỆCH TEXT) */}
+            <div className="py-1">
+              <div className="flex justify-between font-bold text-[9.5px] pb-1 border-b border-gray-300 text-gray-700 uppercase tracking-tight">
+                <span>Sản phẩm / Quy cách</span>
+                <span>Thành tiền</span>
               </div>
 
-              {/* Danh sách mặt hàng */}
-              <div className="divide-y divide-gray-100 py-1">
+              <div className="divide-y divide-gray-100 py-0.5">
                 {order.items.map((item, index) => (
-                  <div key={item.id || index} className="py-1.5 text-[10.5px]">
-                    <div className="font-bold text-gray-900 leading-snug">
-                      {item.productName}
-                    </div>
-                    <div className="grid grid-cols-12 text-gray-600 text-[9.5px] items-center mt-0.5">
-                      <span className="col-span-6 italic text-gray-500 truncate">
-                        {item.packageSpec}
+                  <div key={item.id || index} className="py-1 text-[10px]">
+                    <div className="flex justify-between items-baseline gap-2">
+                      <span className="font-bold text-gray-900 leading-snug">
+                        {item.productName}
                       </span>
-                      <span className="col-span-2 text-center font-bold text-gray-900 bg-gray-100 py-0.5 rounded">
-                        x{item.quantity}
-                      </span>
-                      <span className="col-span-4 text-right font-extrabold text-gray-950">
+                      <span className="font-extrabold text-gray-950 shrink-0 text-right">
                         {formatCurrency(item.totalPrice)}
                       </span>
                     </div>
-                    <div className="text-[8.5px] text-gray-400 text-right mt-0.5">
-                      ({formatCurrency(item.unitPrice)} / đơn vị)
+                    <div className="flex justify-between items-center text-[9px] text-gray-500 mt-0.5">
+                      <span className="italic truncate pr-2">
+                        {item.packageSpec}
+                      </span>
+                      <span className="shrink-0 text-right text-gray-700 font-medium">
+                        x{item.quantity} ({formatCurrency(item.unitPrice)})
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -356,112 +321,77 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             </div>
 
             {/* 5. TỔNG KẾT TÀI CHÍNH */}
-            <div className="space-y-1 text-[10.5px] pt-1.5 pb-2 border-t border-b border-dashed border-gray-400">
-              <div className="flex justify-between text-gray-700">
+            <div className="space-y-0.5 text-[10px] pt-1.5 pb-1.5 border-t border-b border-dashed border-gray-300">
+              <div className="flex justify-between text-gray-600">
                 <span>Tổng tiền hàng:</span>
                 <span className="font-semibold text-gray-900">{formatCurrency(order.totalItemAmount)}</span>
               </div>
 
-              <div className="flex justify-between text-[11.5px] font-bold text-emerald-950 pt-1 border-t border-gray-200">
-                <span>TỔNG ĐƠN HÀNG:</span>
-                <span className="text-emerald-900 font-extrabold text-[12.5px]">{formatCurrency(order.totalPayableByCustomer)}</span>
-              </div>
-
-              {depositTotal > 0 && (
-                <div className="flex justify-between text-gray-600 text-[10px]">
-                  <span>- Đã đặt cọc:</span>
-                  <span className="font-medium text-gray-800">{formatCurrency(depositTotal)}</span>
+              {totalPaid > 0 && (
+                <div className="flex justify-between text-gray-600 text-[9.5px]">
+                  <span>- Đã thanh toán / cọc:</span>
+                  <span className="font-medium text-emerald-800">-{formatCurrency(totalPaid)}</span>
                 </div>
               )}
 
-              {additionalTotal > 0 && (
-                <div className="flex justify-between text-gray-600 text-[10px]">
-                  <span>- Đã thanh toán thêm:</span>
-                  <span className="font-medium text-gray-800">{formatCurrency(additionalTotal)}</span>
-                </div>
-              )}
-
-              {totalPaid === 0 && (
-                <div className="flex justify-between text-gray-500 text-[9.5px] italic">
-                  <span>- Đã thanh toán:</span>
-                  <span>0 đ</span>
-                </div>
-              )}
-
-              <div className="flex justify-between text-[12.5px] font-black text-red-700 pt-1 border-t border-gray-300">
-                <span>CÒN PHẢI THANH TOÁN:</span>
-                <span className="text-[13px]">{formatCurrency(order.remainingBalance)}</span>
+              <div className="flex justify-between text-[11.5px] font-black text-rose-700 pt-1 border-t border-gray-200 mt-0.5">
+                <span>CÒN THANH TOÁN:</span>
+                <span className="text-[12px]">{formatCurrency(paymentAmount)}</span>
               </div>
             </div>
 
-            {/* 6. THÔNG TIN CHUYỂN KHOẢN & MÃ QR MBBANK */}
-            {showBankQr && (
-              <div className="my-2 p-2.5 bg-gradient-to-b from-red-50/50 to-slate-50 rounded-lg border border-red-200/90 text-center">
-                <div className="font-black text-[10.5px] text-red-900 uppercase tracking-tight flex items-center justify-center gap-1 mb-1">
-                  <span>💳 THÔNG TIN CHUYỂN KHOẢN THANH TOÁN</span>
-                </div>
-
-                {/* QR Image */}
-                <div className="flex justify-center my-1">
-                  <div className="p-1 bg-white rounded border border-gray-300 shadow-xs inline-block">
-                    <img
-                      src="/tayna_mb_qr.jpg"
-                      alt="VietQR MBBank TAYNA"
-                      className="w-28 h-auto object-contain mx-auto rounded-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="text-[10px] space-y-0.5 text-gray-800 leading-snug px-0.5 mt-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500 font-medium">Ngân hàng:</span>
-                    <span className="font-bold text-gray-950">MBBank (Quân Đội)</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Số tài khoản:</span>
-                    <span className="font-black text-emerald-950 font-mono text-[11px] bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
-                      90907215521
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500 font-medium">Chủ tài khoản:</span>
-                    <span className="font-bold text-gray-950">HO KINH DOANH TAYNA</span>
-                  </div>
-                  <div className="flex justify-between pt-1 border-t border-dashed border-gray-300 mt-1">
-                    <span className="text-gray-700 font-semibold">Số tiền cần chuyển:</span>
-                    <span className="font-black text-rose-700 text-[11px]">
-                      {formatCurrency(order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700 font-semibold">Nội dung CK:</span>
-                    <span className="font-black font-mono text-gray-950 bg-amber-100 px-1.5 py-0.5 rounded text-[10px] border border-amber-300">
-                      TAYNA {order.orderCode}
-                    </span>
-                  </div>
-                </div>
+            {/* 6. THÔNG TIN CHUYỂN KHOẢN (RÚT GỌN - ĐÃ GỠ BỎ ẢNH QR - KHÔNG LỆCH TEXT) */}
+            <div className="my-2 p-2 bg-slate-50/90 rounded border border-gray-200 text-[9.5px] space-y-1">
+              <div className="font-bold text-[10px] text-gray-900 uppercase tracking-tight flex items-center justify-between pb-0.5 border-b border-gray-200">
+                <span>💳 Thông tin chuyển khoản</span>
+                <span className="text-emerald-800 font-black">MBBank</span>
               </div>
-            )}
 
-            {/* 6. GHI CHÚ NẾU CÓ */}
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Số tài khoản:</span>
+                <span className="font-black font-mono text-[11px] text-emerald-950 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200">
+                  90907215521
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Chủ tài khoản:</span>
+                <span className="font-bold text-gray-950">HO KINH DOANH TAYNA</span>
+              </div>
+
+              <div className="flex justify-between items-center pt-0.5 border-t border-dashed border-gray-200">
+                <span className="text-gray-600 font-semibold">Số tiền:</span>
+                <span className="font-black text-rose-700 text-[11px]">
+                  {formatCurrency(paymentAmount)}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center gap-1">
+                <span className="text-gray-600 font-semibold shrink-0">Nội dung CK:</span>
+                <span className="font-black font-mono text-[9.5px] text-gray-900 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 break-all text-right">
+                  {transferMemo}
+                </span>
+              </div>
+            </div>
+
+            {/* 7. GHI CHÚ NẾU CÓ */}
             {order.notes && (
-              <div className="my-1.5 text-[9.5px] text-gray-700 bg-amber-50/80 p-1.5 rounded border border-amber-200/60">
-                <span className="font-bold text-amber-900">Ghi chú: </span>
+              <div className="my-1.5 text-[9px] text-gray-700 bg-amber-50/90 p-1.5 rounded border border-amber-200/60 leading-tight">
+                <strong className="text-amber-900">Ghi chú: </strong>
                 <span className="italic">{order.notes}</span>
               </div>
             )}
 
-            {/* 7. LỜI CẢM ƠN & CHÂN TRANG (GỌN GÀNG, SANG TRỌNG) */}
-            <div className="text-center pt-2.5 pb-1">
-              <p className="font-bold text-emerald-950 text-[10.5px]">
+            {/* 8. LỜI CẢM ƠN & CHÂN TRANG */}
+            <div className="text-center pt-2 pb-0.5">
+              <p className="font-bold text-emerald-950 text-[10px]">
                 🌿 TAYNA XIN CHÂN THÀNH CẢM ƠN!
               </p>
-              <p className="text-[9.5px] text-gray-600 italic mt-0.5 leading-snug">
-                Kính chúc Quý khách ngon miệng với đặc sản Mãng Cầu Núi Bà Đen!
+              <p className="text-[9px] text-gray-500 italic mt-0.5">
+                Kính chúc Quý khách ngon miệng & vạn sự như ý!
               </p>
-              <div className="text-[8px] text-gray-400 mt-2 font-mono flex items-center justify-center gap-1">
-                <span>Xuất phiếu:</span>
-                <span>{formatDateTime(new Date().toISOString())}</span>
+              <div className="text-[8px] text-gray-400 mt-1.5 font-mono">
+                Xuất phiếu: {formatDateTime(new Date().toISOString())}
               </div>
             </div>
           </div>
@@ -470,7 +400,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
         {/* Thanh công cụ / Action Buttons */}
         <div className="p-3.5 bg-white border-t border-gray-200 flex flex-wrap gap-2 justify-between items-center shrink-0">
           <div className="text-[11px] text-emerald-800 font-medium hidden sm:block">
-            ✓ Khổ K80 chuẩn • Đã bỏ thông tin STK • Tự động co giãn theo nội dung
+            ✓ Khổ K80 chuẩn • Thiết kế rút gọn, tinh tế • Tự động co giãn theo nội dung
           </div>
           
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
