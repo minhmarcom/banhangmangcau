@@ -371,7 +371,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setDepositAmount(0);
     setPaymentMethod('bank_transfer');
     setCurrentStep(1);
-  }, [initialCustomer]);
+  }, [initialCustomer, pricingTiers]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -401,8 +401,6 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       resetCleanNewOrder();
     }
   }, [isOpen, editingOrder, resetCleanNewOrder]);
-
-  if (!isOpen) return null;
 
   // Tính toán tài chính thời gian thực (vận chuyển tính riêng, không tính vào doanh số & công nợ)
   const totalItemAmount = items.reduce((s, i) => s + (i.totalPrice || 0), 0);
@@ -637,6 +635,8 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const filteredPresets = dynamicPresets.filter(p => 
     selectedQuickCategory === 'all' || p.category === selectedQuickCategory
   );
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">

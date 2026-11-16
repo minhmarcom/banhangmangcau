@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Order, OrderItem } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { 
@@ -30,23 +30,29 @@ export const OrderCostEditorModal: React.FC<OrderCostEditorModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  if (!isOpen || !order) return null;
-
-  // Khởi tạo state giá vốn từng item và chi phí nội bộ
-  const [items, setItems] = useState<OrderItem[]>(() => 
-    order.items.map((i) => ({
-      ...i,
-      costPricePerUnit: i.costPricePerUnit || 0,
-      totalCostPrice: i.totalCostPrice || ((i.costPricePerUnit || 0) * (i.totalWeight || i.quantity || 1)),
-    }))
-  );
-
-  const initialTotalCost = order.totalCostAmount || items.reduce((s, i) => s + (i.totalCostPrice || 0), 0);
-  const [customTotalCost, setCustomTotalCost] = useState<number>(initialTotalCost);
-  const [otherInternalCosts, setOtherInternalCosts] = useState<number>(order.otherInternalCosts || 0);
-  const [taynaShippingCost, setTaynaShippingCost] = useState<number>(order.taynaShippingCost || 0);
+  // Khởi tạo state giá vốn từng item và chi phí nội bộ (luôn gọi hook vô điều kiện ở cấp component)
+  const [items, setItems] = useState<OrderItem[]>([]);
+  const [customTotalCost, setCustomTotalCost] = useState<number>(0);
+  const [otherInternalCosts, setOtherInternalCosts] = useState<number>(0);
+  const [taynaShippingCost, setTaynaShippingCost] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && order) {
+      const initialItems = (order.items || []).map((i) => ({
+        ...i,
+        costPricePerUnit: i.costPricePerUnit || 0,
+        totalCostPrice: i.totalCostPrice || ((i.costPricePerUnit || 0) * (i.totalWeight || i.quantity || 1)),
+      }));
+      setItems(initialItems);
+      setCustomTotalCost(order.totalCostAmount || initialItems.reduce((s, i) => s + (i.totalCostPrice || 0), 0));
+      setOtherInternalCosts(order.otherInternalCosts || 0);
+      setTaynaShippingCost(order.taynaShippingCost || 0);
+      setErrorMessage(null);
+      setIsSubmitting(false);
+    }
+  }, [isOpen, order]);
 
   // Khi thay đổi giá vốn của 1 item
   const handleItemCostChange = (idx: number, unitCost: number) => {
@@ -68,13 +74,14 @@ export const OrderCostEditorModal: React.FC<OrderCostEditorModalProps> = ({
   };
 
   // Tính toán lời lỗ tức thời
-  const revenue = order.totalPayableByCustomer || 0;
+  const revenue = order?.totalPayableByCustomer || 0;
   const grossProfit = revenue - customTotalCost;
   const netProfit = grossProfit - taynaShippingCost - otherInternalCosts;
   const profitMargin = revenue > 0 ? ((netProfit / revenue) * 100).toFixed(1) : '0.0';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!order) return;
 
     try {
       setIsSubmitting(true);
@@ -117,6 +124,8 @@ export const OrderCostEditorModal: React.FC<OrderCostEditorModalProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  if (!isOpen || !order) return null;
 
   return (
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
