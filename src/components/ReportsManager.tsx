@@ -117,6 +117,14 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
     return Array.from(map.values());
   }, [filteredOrders]);
 
+  // Tổng hợp chỉ số tài chính của danh sách đơn đã lọc (Đồng bộ 100% với Dashboard & Đơn hàng)
+  const totalRevenue = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalItemAmount || 0), 0), [filteredOrders]);
+  const totalCost = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalCostAmount || 0), 0), [filteredOrders]);
+  const totalNetProfit = useMemo(() => filteredOrders.reduce((s, o) => s + (o.netProfit || 0), 0), [filteredOrders]);
+  const totalPaid = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalPaid || 0), 0), [filteredOrders]);
+  const totalDebt = useMemo(() => filteredOrders.reduce((s, o) => s + (o.remainingBalance || 0), 0), [filteredOrders]);
+  const averageMargin = totalRevenue > 0 ? Math.round((totalNetProfit / totalRevenue) * 100) : 0;
+
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Header & Controls Tinh Gọn */}
@@ -236,6 +244,40 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
             <option value="loai_3">Mãng Cầu Loại 3</option>
             <option value="gift_box">Hộp Quà Tặng Cao Cấp</option>
           </select>
+        </div>
+      </div>
+
+      {/* KHỐI CHỈ SỐ TÀI CHÍNH TỔNG QUAN (ĐỒNG BỘ 100% VỚI TỔNG QUAN & ĐƠN HÀNG) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-2xs">
+          <span className="text-[11px] font-semibold text-gray-500 block">Tổng Doanh Thu Hàng</span>
+          <span className="text-sm sm:text-base font-black text-gray-900 block mt-0.5">{formatCurrency(totalRevenue)}</span>
+          <span className="text-[10px] text-gray-400">{filteredOrders.length} đơn hàng</span>
+        </div>
+
+        {isAdmin && (
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-2xs">
+            <span className="text-[11px] font-semibold text-gray-500 block">Tổng Giá Vốn HTX</span>
+            <span className="text-sm sm:text-base font-black text-slate-800 block mt-0.5">{formatCurrency(totalCost)}</span>
+            <span className="text-[10px] text-gray-400">Chi phí nhập nông sản</span>
+          </div>
+        )}
+
+        {isAdmin && (
+          <div className="bg-white p-3 sm:p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-emerald-900 block">Lợi Nhuận Ròng</span>
+              <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-bold">{averageMargin}%</span>
+            </div>
+            <span className="text-sm sm:text-base font-black text-emerald-800 block mt-0.5">{formatCurrency(totalNetProfit)}</span>
+            <span className="text-[10px] text-emerald-700 font-medium">Lãi thực tế bỏ túi</span>
+          </div>
+        )}
+
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-2xs">
+          <span className="text-[11px] font-semibold text-gray-500 block">Khách Còn Nợ</span>
+          <span className="text-sm sm:text-base font-black text-rose-600 block mt-0.5">{formatCurrency(totalDebt)}</span>
+          <span className="text-[10px] text-gray-400">Đã thu: {formatCurrency(totalPaid)}</span>
         </div>
       </div>
 

@@ -157,6 +157,9 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
   const totalWeightKgAll = orders.reduce((s, o) => s + o.items.reduce((si, i) => si + (i.totalWeight || 0), 0), 0);
 
   // SHEET 1: TỔNG QUAN THỐNG KÊ
+  const totalCostAll = orders.reduce((s, o) => s + (o.totalCostAmount || 0), 0);
+  const totalNetProfitAll = orders.reduce((s, o) => s + (o.netProfit || 0), 0);
+
   const summaryData = [
     { 'CHỈ SỐ TỔNG HỢP': 'TÊN HỆ THỐNG', 'GIÁ TRỊ THỰC TẾ': 'TAYNA – MÃNG CẦU BÀ ĐEN TÂY NINH' },
     { 'CHỈ SỐ TỔNG HỢP': 'NGÀY XUẤT BÁO CÁO', 'GIÁ TRỊ THỰC TẾ': formatDate(new Date().toISOString()) },
@@ -164,6 +167,8 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ KIỆN HÀNG (THÙNG/HỘP)', 'GIÁ TRỊ THỰC TẾ': `${totalPackagesAll} KIỆN` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG KHỐI LƯỢNG MÃNG CẦU (KG)', 'GIÁ TRỊ THỰC TẾ': `${totalWeightKgAll} KG` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH SỐ TIỀN HÀNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG GIÁ VỐN HTX (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalCostAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG LỢI NHUẬN RÒNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalNetProfitAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN ĐÃ THỰC THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPaidAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN CỌC ĐÃ NHẬN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDepositAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CÔNG NỢ CÒN PHẢI THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDebtAll },
@@ -185,6 +190,8 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     'Tổng Số Kiện': o.items.reduce((s, i) => s + (i.quantity || 0), 0),
     'Tổng Khối Lượng (Kg)': o.items.reduce((s, i) => s + (i.totalWeight || 0), 0),
     'Tiền Hàng (VNĐ)': o.totalItemAmount,
+    'Giá Vốn HTX (VNĐ)': o.totalCostAmount || 0,
+    'Lợi Nhuận Ròng (VNĐ)': o.netProfit || 0,
     'Tổng Phải Thu (VNĐ)': o.totalPayableByCustomer,
     'Đã Thanh Toán/Cọc (VNĐ)': o.totalPaid,
     'Tiền Cọc (VNĐ)': o.totalDeposit,

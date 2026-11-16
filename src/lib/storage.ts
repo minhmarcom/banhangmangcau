@@ -270,14 +270,14 @@ export function getStoredPricingTiers(): PricingTier[] {
   }
 }
 
-export function savePricingTiers(tiers: PricingTier[]): void {
+export function savePricingTiers(tiers: PricingTier[], auditInfo?: any): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEYS.PRICING_TIERS, JSON.stringify(tiers));
-  // Đồng bộ tức thời lên Supabase
+  // Đồng bộ tức thời lên Supabase kèm kiểm toán audit_logs
   fetch('/api/pricing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pricingTiers: tiers }),
+    body: JSON.stringify({ pricingTiers: tiers, auditLog: auditInfo }),
   }).catch(() => {});
 }
 

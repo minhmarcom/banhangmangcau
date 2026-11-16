@@ -444,8 +444,24 @@ export default function Home() {
   const handleUpdateTier = (updatedTier: PricingTier, reason: string) => {
     const oldTier = pricingTiers.find(t => t.id === updatedTier.id);
     const updatedTiers = pricingTiers.map(t => (t.id === updatedTier.id ? updatedTier : t));
+    const auditInfo = oldTier ? {
+      tierId: updatedTier.id,
+      performedBy: currentStaff.name || 'Admin TAYNA',
+      oldData: {
+        productName: oldTier.productName,
+        price: oldTier.price,
+        defaultCostPrice: oldTier.defaultCostPrice,
+      },
+      newData: {
+        productName: updatedTier.productName,
+        price: updatedTier.price,
+        defaultCostPrice: updatedTier.defaultCostPrice,
+        reason,
+      },
+    } : null;
+
     setPricingTiers(updatedTiers);
-    savePricingTiers(updatedTiers);
+    savePricingTiers(updatedTiers, auditInfo);
 
     // Tự động đồng bộ cập nhật giá vốn & lợi nhuận cho các đơn hàng khớp bậc giá này
     let hasOrderChanges = false;

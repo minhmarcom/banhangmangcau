@@ -66,6 +66,23 @@ export async function POST(req: Request) {
         console.error('Lỗi lưu pricing_tiers:', error);
         throw error;
       }
+
+      // Ghi nhật ký kiểm toán vào audit_logs nếu có thông tin auditLog
+      if (body.auditLog) {
+        try {
+          await supabase.from('audit_logs').insert({
+            action: 'update_pricing',
+            table_name: 'pricing_tiers',
+            record_id: body.auditLog.tierId || 'pricing_tiers',
+            performed_by: body.auditLog.performedBy || 'Admin TAYNA',
+            old_data: body.auditLog.oldData || null,
+            new_data: body.auditLog.newData || null,
+          });
+        } catch (auditErr) {
+          console.warn('Lỗi ghi audit_logs pricing:', auditErr);
+        }
+      }
+
       return NextResponse.json({ success: true, count: rows.length, message: 'Đã lưu bảng giá lên Supabase' });
     }
     return NextResponse.json({ success: false, error: 'Supabase chưa kết nối' }, { status: 500 });
