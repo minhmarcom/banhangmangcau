@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export default function ErrorBoundary({
   error,
@@ -9,6 +9,10 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error('TAYNA Application Error Boundary caught:', error);
+  }, [error]);
+
   const handleClearCacheAndReload = () => {
     try {
       if (typeof window !== 'undefined') {

@@ -53,7 +53,10 @@ export const ExcelExportModal: React.FC<ExcelExportModalProps> = ({
   // Lọc danh sách đơn hàng theo điều kiện chọn
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
-      const orderDate = new Date(order.createdAt);
+      let orderDate = new Date(order.createdAt || Date.now());
+      if (isNaN(orderDate.getTime())) {
+        orderDate = new Date();
+      }
       const orderDateStr = orderDate.toISOString().split('T')[0];
 
       // Lọc thời gian

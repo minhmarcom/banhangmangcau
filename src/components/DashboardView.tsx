@@ -64,7 +64,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       if (order.status === 'deleted') return false;
-      const orderDate = new Date(order.createdAt);
+      let orderDate = new Date(order.createdAt || Date.now());
+      if (isNaN(orderDate.getTime())) {
+        orderDate = new Date();
+      }
       const orderDateStr = orderDate.toISOString().split('T')[0];
 
       if (filterPeriod === 'today') {
