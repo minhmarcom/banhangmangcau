@@ -218,7 +218,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-emerald-200/80 truncate mt-0.5">
-                  Khách: <strong className="text-white">{order.customer.name}</strong> • {order.customer.phone}
+                  Khách: <strong className="text-white">{order.customer?.name || 'Khách lẻ'}</strong> • {order.customer?.phone || '—'}
                 </p>
               </div>
             </div>
@@ -336,17 +336,21 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                     <div className="flex justify-between">
                       <span className="text-gray-500">Tên khách:</span>
-                      <span className="font-bold text-gray-900">{order.customer.name}</span>
+                      <span className="font-bold text-gray-900">{order.customer?.name || 'Khách lẻ'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Số điện thoại:</span>
-                      <a href={`tel:${order.customer.phone}`} className="font-bold text-emerald-800 hover:underline">
-                        {order.customer.phone}
-                      </a>
+                      {order.customer?.phone ? (
+                        <a href={`tel:${order.customer.phone}`} className="font-bold text-emerald-800 hover:underline">
+                          {order.customer.phone}
+                        </a>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
                     </div>
                     <div className="sm:col-span-2">
                       <span className="text-gray-500 block">Địa chỉ nhận hàng:</span>
-                      <span className="text-gray-800 font-medium">{order.customer.address || 'Tại vườn / Tự nhận'}</span>
+                      <span className="text-gray-800 font-medium">{order.customer?.address || 'Tại vườn / Tự nhận'}</span>
                     </div>
                     <div className="flex justify-between pt-1 border-t border-gray-200">
                       <span className="text-gray-500">Ngày đặt hàng:</span>

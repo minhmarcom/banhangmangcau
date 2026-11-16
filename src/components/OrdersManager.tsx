@@ -111,14 +111,14 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
 
   // Lọc tìm kiếm theo Tên khách, Số điện thoại và Mã đơn
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
-      if (order.status === 'deleted') return false;
-      const term = searchTerm.toLowerCase();
+    return (orders || []).filter((order) => {
+      if (!order || order.status === 'deleted') return false;
+      const term = (searchTerm || '').toLowerCase().trim();
       const matchSearch =
-        !searchTerm ||
-        order.orderCode.toLowerCase().includes(term) ||
-        order.customer.name.toLowerCase().includes(term) ||
-        order.customer.phone.includes(term);
+        !term ||
+        (order.orderCode || '').toLowerCase().includes(term) ||
+        (order.customer?.name || '').toLowerCase().includes(term) ||
+        (order.customer?.phone || '').includes(term);
 
       if (!matchSearch) return false;
 
@@ -266,7 +266,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                   <div className="flex items-center gap-3">
                     {/* Initial Avatar */}
                     <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-800 to-teal-950 text-white flex items-center justify-center font-black text-sm shrink-0 shadow-sm">
-                      {order.customer.name ? order.customer.name.trim().charAt(0).toUpperCase() : 'K'}
+                      {order.customer?.name ? order.customer.name.trim().charAt(0).toUpperCase() : 'K'}
                     </div>
 
                     <div>
@@ -274,19 +274,21 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                         onClick={() => onSelectOrder(order)}
                         className="font-black text-sm text-slate-900 cursor-pointer hover:text-emerald-800 transition-colors"
                       >
-                        {order.customer.name}
+                        {order.customer?.name || 'Khách lẻ'}
                       </h3>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
                           #{order.orderCode}
                         </span>
-                        <a
-                          href={`tel:${order.customer.phone}`}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100 active:scale-95 transition-all"
-                        >
-                          <Phone className="w-3 h-3 text-emerald-700" />
-                          <span>{order.customer.phone}</span>
-                        </a>
+                        {order.customer?.phone && (
+                          <a
+                            href={`tel:${order.customer.phone}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100 active:scale-95 transition-all"
+                          >
+                            <Phone className="w-3 h-3 text-emerald-700" />
+                            <span>{order.customer.phone}</span>
+                          </a>
+                        )}
                       </div>
                     </div>
                   </div>

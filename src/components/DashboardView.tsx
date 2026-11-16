@@ -535,10 +535,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   >
                     <div>
                       <div className="font-bold text-slate-900">
-                        {order.customer.name} • <span className="font-mono text-emerald-800">#{order.orderCode}</span>
+                        {order.customer?.name || 'Khách lẻ'} • <span className="font-mono text-emerald-800">#{order.orderCode}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {order.items.map(i => i.productName).join(', ')} • {formatCurrency(order.totalPayableByCustomer)}
+                        {(order.items || []).map(i => i.productName).join(', ') || 'Nông sản'} • {formatCurrency(order.totalPayableByCustomer || 0)}
                       </div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-slate-400" />

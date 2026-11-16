@@ -60,14 +60,23 @@ function ensureStorageCleanVersion() {
 // 1. HÀM TÍNH TOÁN TÀI CHÍNH TỰ ĐỘNG CHUẨN XÁC
 // =========================================================
 export function recalculateOrder(order: Order): Order {
-  const totalItemAmount = (order.items || []).reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+  if (!order) return order;
+
+  // Đảm bảo dữ liệu khách hàng và sản phẩm luôn hợp lệ, không gây lỗi null/undefined
+  const customer = {
+    name: order.customer?.name || 'Khách lẻ',
+    phone: order.customer?.phone || '',
+    address: order.customer?.address || '',
+  };
+  const items = Array.isArray(order.items) ? order.items : [];
+  const totalItemAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
   
   // Chi phí ship: TAYNA tính khách riêng bên ngoài, không tính vào doanh số & công nợ hệ thống
   const customerShippingFee = 0;
   const totalPayableByCustomer = totalItemAmount;
 
   // Tổng tiền đã nhận từ các khoản thanh toán
-  const validPayments = order.payments || [];
+  const validPayments = Array.isArray(order.payments) ? order.payments : [];
   const totalPaid = validPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const totalDeposit = validPayments
     .filter(p => p.isDeposit)
@@ -76,7 +85,7 @@ export function recalculateOrder(order: Order): Order {
   const remainingBalance = Math.max(0, totalPayableByCustomer - totalPaid);
 
   // Xác định trạng thái thanh toán
-  let paymentStatus = order.paymentStatus;
+  let paymentStatus = order.paymentStatus || 'unpaid';
   if (order.status === 'refunded' || totalPaid < 0) {
     paymentStatus = 'refunded';
   } else if (totalPaid >= totalPayableByCustomer && totalPayableByCustomer > 0) {
@@ -92,7 +101,7 @@ export function recalculateOrder(order: Order): Order {
   }
 
   // Tự động đồng bộ trạng thái đơn hàng nếu đã giao và đã trả đủ
-  let status = order.status;
+  let status = order.status || 'pending';
   if (status === 'delivered' && paymentStatus === 'fully_paid') {
     // Giữ hoặc cho phép hiển thị là đã thanh toán đủ
   }
@@ -102,7 +111,7 @@ export function recalculateOrder(order: Order): Order {
   if (order.htxSlips && order.htxSlips.length > 0) {
     totalCostAmount = order.htxSlips.reduce((sum, slip) => sum + (slip.totalCost || 0), 0);
   } else {
-    totalCostAmount = (order.items || []).reduce((sum, item) => sum + (item.totalCostPrice || 0), 0);
+    totalCostAmount = items.reduce((sum, item) => sum + (item.totalCostPrice || 0), 0);
   }
 
   // Phí ship: Tách riêng ra ngoài hệ thống doanh số
@@ -122,6 +131,8 @@ export function recalculateOrder(order: Order): Order {
 
   return {
     ...order,
+    customer,
+    items,
     status,
     totalItemAmount,
     totalPayableByCustomer,
@@ -449,8 +460,9 @@ export function logActivity(
 export function extractCustomersFromOrders(orders: Order[]): Customer[] {
   const customerMap = new Map<string, Customer>();
 
-  orders.forEach(order => {
-    const phone = (order.customer.phone || '').trim();
+  (orders || []).forEach(order => {
+    if (!order) return;
+    const phone = (order.customer?.phone || '').trim();
     if (!phone) return;
 
     const existing = customerMap.get(phone);
@@ -461,20 +473,28 @@ export function extractCustomersFromOrders(orders: Order[]): Customer[] {
       existing.totalOrders += 1;
       existing.totalSpent += orderTotal;
       existing.debtAmount = (existing.debtAmount || 0) + orderDebt;
-      if (!existing.address && order.customer.address) existing.address = order.customer.address;
-      if (new Date(order.createdAt) > new Date(existing.lastOrderDate || '2000-01-01')) {
+      if (!existing.address && order.customer?.address) existing.address = order.customer.address;
+      let orderTime = 0;
+      try {
+        orderTime = new Date(order.createdAt || 0).getTime();
+      } catch {}
+      let lastTime = 0;
+      try {
+        lastTime = new Date(existing.lastOrderDate || 0).getTime();
+      } catch {}
+      if (orderTime > lastTime) {
         existing.lastOrderDate = order.createdAt;
       }
     } else {
       customerMap.set(phone, {
         id: 'cust-' + phone.replace(/\D/g, ''),
-        name: order.customer.name,
+        name: order.customer?.name || 'Khách lẻ',
         phone,
-        address: order.customer.address,
+        address: order.customer?.address || '',
         totalOrders: 1,
         totalSpent: orderTotal,
         debtAmount: orderDebt,
-        lastOrderDate: order.createdAt,
+        lastOrderDate: order.createdAt || new Date().toISOString(),
       });
     }
   });

@@ -47,17 +47,19 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
 
   // Lọc dữ liệu đơn hàng
   const filteredOrders = useMemo(() => {
-    return orders.filter(order => {
-      if (order.status === 'deleted') return false;
-      const date = new Date(order.createdAt);
+    return (orders || []).filter(order => {
+      if (!order || order.status === 'deleted') return false;
+      let date = new Date(order.createdAt || Date.now());
+      if (isNaN(date.getTime())) date = new Date();
       const m = String(date.getMonth() + 1);
       const y = String(date.getFullYear());
 
       if (filterMonth !== 'all' && m !== filterMonth) return false;
       if (filterYear !== 'all' && y !== filterYear) return false;
-      if (filterCustomer !== 'all' && order.customer.name !== filterCustomer) return false;
+      const custName = order.customer?.name || 'Khách lẻ';
+      if (filterCustomer !== 'all' && custName !== filterCustomer) return false;
       if (filterProductType !== 'all') {
-        const hasType = order.items.some(i => i.productType === filterProductType);
+        const hasType = (order.items || []).some(i => i.productType === filterProductType);
         if (!hasType) return false;
       }
       return true;

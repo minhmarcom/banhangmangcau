@@ -642,8 +642,8 @@ export default function Home() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenExcelExport={() => setIsExcelExportOpen(true)}
         onLogout={handleLogout}
-        settings={settings}
-        ordersCount={orders.length}
+        settings={settings || DEFAULT_SETTINGS}
+        ordersCount={(orders || []).length}
         currentStaff={currentStaff}
         currentRole={currentRole}
       />
@@ -654,7 +654,7 @@ export default function Home() {
         {/* MỤC 1: TỔNG QUAN (DASHBOARD) */}
         {currentTab === 'dashboard' && (
           <DashboardView
-            orders={orders}
+            orders={orders || []}
             onOpenCreateOrder={() => {
               setEditingOrder(null);
               setInitialCustomerForOrder(null);
@@ -673,7 +673,7 @@ export default function Home() {
         {/* MỤC 2: ĐƠN HÀNG (ORDERS) */}
         {currentTab === 'orders' && (
           <OrdersManager
-            orders={orders}
+            orders={orders || []}
             onSelectOrder={(order) => handleSelectOrderForDetail(order)}
             onEditOrder={(order) => {
               setEditingOrder(order);
@@ -702,8 +702,8 @@ export default function Home() {
         {/* MỤC 3: BẢNG GIÁ (PRICING) */}
         {currentTab === 'pricing' && (
           <PricingManager
-            tiers={pricingTiers}
-            history={pricingHistory}
+            tiers={pricingTiers || []}
+            history={pricingHistory || []}
             onUpdateTier={handleUpdateTier}
             onAddTier={handleAddTier}
             isAdmin={isAdmin}
@@ -713,7 +713,7 @@ export default function Home() {
         {/* MỤC 4: BÁO CÁO (REPORTS) */}
         {currentTab === 'reports' && (
           <ReportsManager
-            orders={orders}
+            orders={orders || []}
             isAdmin={canViewProfit}
           />
         )}
