@@ -337,6 +337,11 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setCustomerAddress(initialCustomer?.address || '');
     setCustomerSearchQuery('');
 
+    const defaultTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('15kg'))
+      || pricingTiers?.find(t => t.productType === 'loai_1');
+    const defaultCost = defaultTier?.defaultCostPrice ?? 60000;
+    const defaultPrice = defaultTier?.price ?? 100000;
+
     setItems([
       {
         id: 'item-' + Date.now(),
@@ -346,10 +351,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         quantity: 1,
         weightPerUnit: 15,
         totalWeight: 15,
-        unitPrice: 100000,
-        totalPrice: 1500000,
-        costPricePerUnit: 65000,
-        totalCostPrice: 975000,
+        unitPrice: defaultPrice,
+        totalPrice: 15 * defaultPrice,
+        costPricePerUnit: defaultCost,
+        totalCostPrice: 15 * defaultCost,
       }
     ]);
 
@@ -404,15 +409,34 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const totalPayableByCustomer = totalItemAmount;
   const remainingBalance = Math.max(0, totalPayableByCustomer - depositAmount);
 
-  // Chọn nhanh sản phẩm từ bảng giá
+  // Hàm tra cứu Giá Bán và Giá Vốn cập nhật nhất từ Bảng Giá
+  const getDynamicTierPrice = useCallback((preset: QuickPreset) => {
+    if (!pricingTiers || pricingTiers.length === 0) {
+      return { unitPrice: preset.unitPrice, costPrice: preset.costPrice };
+    }
+    const matched = pricingTiers.find(t => 
+      t.productType === preset.type && 
+      (t.packageSpec.toLowerCase().includes(preset.spec.toLowerCase().slice(0, 7)) ||
+       t.packageSpec === preset.spec ||
+       t.productName === preset.name)
+    ) || pricingTiers.find(t => t.productType === preset.type);
+
+    return {
+      unitPrice: matched ? matched.price : preset.unitPrice,
+      costPrice: matched ? (matched.defaultCostPrice ?? preset.costPrice) : preset.costPrice,
+    };
+  }, [pricingTiers]);
+
+  // Chọn nhanh sản phẩm từ bảng giá (tự động ăn theo giá bán & giá vốn cập nhật)
   const handleQuickSelect = (preset: QuickPreset) => {
+    const { unitPrice, costPrice } = getDynamicTierPrice(preset);
     const totalWeight = preset.type === 'gift_box' ? preset.qty : preset.qty * preset.weightPerUnit;
     const totalPrice = preset.type === 'gift_box' 
-      ? preset.qty * preset.unitPrice 
-      : totalWeight * preset.unitPrice;
+      ? preset.qty * unitPrice 
+      : totalWeight * unitPrice;
     const totalCostPrice = preset.type === 'gift_box'
-      ? preset.qty * preset.costPrice
-      : totalWeight * preset.costPrice;
+      ? preset.qty * costPrice
+      : totalWeight * costPrice;
 
     const newItem: OrderItem = {
       id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -422,9 +446,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       quantity: preset.qty,
       weightPerUnit: preset.weightPerUnit,
       totalWeight,
-      unitPrice: preset.unitPrice,
+      unitPrice,
       totalPrice,
-      costPricePerUnit: preset.costPrice,
+      costPricePerUnit: costPrice,
       totalCostPrice,
     };
 
@@ -594,7 +618,23 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     onClose();
   };
 
-  const filteredPresets = QUICK_PRESETS.filter(p => 
+  const dynamicPresets = useMemo(() => {
+    return QUICK_PRESETS.map(preset => {
+      const { unitPrice, costPrice } = getDynamicTierPrice(preset);
+      const totalWeight = preset.type === 'gift_box' ? preset.qty : preset.qty * preset.weightPerUnit;
+      const totalVal = Math.round((totalWeight * unitPrice) / 1000);
+      return {
+        ...preset,
+        unitPrice,
+        costPrice,
+        priceNote: preset.type === 'gift_box' 
+          ? `${formatCurrency(unitPrice)}/hộp`
+          : `${formatCurrency(unitPrice)}/kg (${totalVal}k)`,
+      };
+    });
+  }, [getDynamicTierPrice]);
+
+  const filteredPresets = dynamicPresets.filter(p => 
     selectedQuickCategory === 'all' || p.category === selectedQuickCategory
   );
 

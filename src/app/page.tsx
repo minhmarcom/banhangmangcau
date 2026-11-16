@@ -447,6 +447,46 @@ export default function Home() {
     setPricingTiers(updatedTiers);
     savePricingTiers(updatedTiers);
 
+    // Tự động đồng bộ cập nhật giá vốn & lợi nhuận cho các đơn hàng khớp bậc giá này
+    let hasOrderChanges = false;
+    const updatedOrders = orders.map(order => {
+      if (order.status === 'cancelled') return order;
+      
+      let orderItemChanged = false;
+      const newItems = (order.items || []).map(item => {
+        const isMatch = item.productType === updatedTier.productType && 
+          (item.packageSpec === updatedTier.packageSpec || 
+           item.packageSpec.toLowerCase().includes(updatedTier.packageSpec.toLowerCase().slice(0, 7)) ||
+           item.productName === updatedTier.productName);
+        
+        if (isMatch) {
+          orderItemChanged = true;
+          hasOrderChanges = true;
+          const costPricePerUnit = updatedTier.defaultCostPrice;
+          const totalCostPrice = (item.totalWeight || item.quantity) * costPricePerUnit;
+          return {
+            ...item,
+            costPricePerUnit,
+            totalCostPrice,
+          };
+        }
+        return item;
+      });
+
+      if (orderItemChanged) {
+        return recalculateOrder({
+          ...order,
+          items: newItems,
+        });
+      }
+      return order;
+    });
+
+    if (hasOrderChanges) {
+      setOrders(updatedOrders);
+      saveOrders(updatedOrders);
+    }
+
     if (oldTier && (oldTier.price !== updatedTier.price || oldTier.defaultCostPrice !== updatedTier.defaultCostPrice)) {
       const historyEntry: PricingHistory = {
         id: 'hist-' + Date.now(),
