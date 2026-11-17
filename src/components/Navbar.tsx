@@ -11,7 +11,8 @@ import {
   LogOut,
   ShieldCheck,
   MoreVertical,
-  ChevronDown
+  ChevronDown,
+  Users
 } from 'lucide-react';
 import { UserRole, StaffMember, SystemSettings } from '@/types';
 import { getRoleBadge } from '@/lib/utils';
@@ -25,6 +26,7 @@ interface NavbarProps {
   onLogout?: () => void;
   settings?: SystemSettings;
   ordersCount: number;
+  customersCount?: number;
   currentStaff?: StaffMember;
   currentRole?: UserRole | 'admin' | 'staff';
 }
@@ -38,6 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   settings,
   ordersCount,
+  customersCount = 0,
   currentStaff,
   currentRole = 'owner',
 }) => {
@@ -62,6 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const mainTabs = [
     { id: 'dashboard', label: 'Tổng Quan', icon: LayoutDashboard },
     { id: 'orders', label: `Đơn Hàng (${ordersCount})`, icon: ShoppingBag },
+    { id: 'customers', label: `Khách Hàng (${customersCount})`, icon: Users },
     { id: 'pricing', label: 'Bảng Giá', icon: Tag },
     { id: 'reports', label: 'Báo Cáo', icon: FileSpreadsheet },
   ];
@@ -157,6 +161,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <div className="text-[10px] text-slate-400 font-normal">Quản trị toàn quyền</div>
                       </div>
                     </div>
+
+                    {/* Mục 0: Quản lý Khách Hàng CRM */}
+                    <button
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onTabChange('customers');
+                      }}
+                      className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between transition-colors text-slate-700 hover:text-emerald-900 border-b border-slate-100"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Users className="w-4 h-4 text-emerald-700" />
+                        <span className="font-bold">Khách Hàng & CRM</span>
+                      </div>
+                      {customersCount > 0 && (
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+                          {customersCount} khách
+                        </span>
+                      )}
+                    </button>
 
                     {/* Mục 1: Cài đặt hệ thống */}
                     {onOpenSettings && (

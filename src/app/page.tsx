@@ -39,7 +39,8 @@ import {
   saveOrdersLocalOnly,
   recordDeletedOrder,
   syncSettingsFromServer,
-  syncPricingTiersFromServer
+  syncPricingTiersFromServer,
+  syncCustomersFromServer
 } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
@@ -49,6 +50,7 @@ import { DashboardView } from '@/components/DashboardView';
 import { OrdersManager } from '@/components/OrdersManager';
 import { PricingManager } from '@/components/PricingManager';
 import { ReportsManager } from '@/components/ReportsManager';
+import { CustomersManager } from '@/components/CustomersManager';
 import { DocumentVault } from '@/components/DocumentVault';
 import { MoreView } from '@/components/MoreView';
 
@@ -98,6 +100,7 @@ export default function Home() {
   const tabToPath: Record<string, string> = {
     dashboard: '/tong-quan',
     orders: '/don-hang',
+    customers: '/khach-hang',
     pricing: '/bang-gia',
     reports: '/bao-cao',
   };
@@ -105,6 +108,7 @@ export default function Home() {
   const pathToTab: Record<string, string> = {
     '/tong-quan': 'dashboard',
     '/don-hang': 'orders',
+    '/khach-hang': 'customers',
     '/bang-gia': 'pricing',
     '/bao-cao': 'reports',
     '/': 'dashboard',
@@ -217,6 +221,10 @@ export default function Home() {
 
     syncPricingTiersFromServer().then((syncedTiers) => {
       setPricingTiers(syncedTiers);
+    });
+
+    syncCustomersFromServer().then((syncedCustomers) => {
+      setCustomers(syncedCustomers);
     });
 
     // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime toàn hệ thống)
@@ -644,6 +652,7 @@ export default function Home() {
         onLogout={handleLogout}
         settings={settings || DEFAULT_SETTINGS}
         ordersCount={(orders || []).length}
+        customersCount={(customers || []).length}
         currentStaff={currentStaff}
         currentRole={currentRole}
       />
@@ -699,7 +708,24 @@ export default function Home() {
           />
         )}
 
-        {/* MỤC 3: BẢNG GIÁ (PRICING) */}
+        {/* MỤC 3: KHÁCH HÀNG & CRM (CUSTOMERS) */}
+        {currentTab === 'customers' && (
+          <CustomersManager
+            customers={customers || []}
+            onSelectCustomerForOrder={(customer) => {
+              setEditingOrder(null);
+              setInitialCustomerForOrder(customer);
+              setIsCreateOrderOpen(true);
+            }}
+            onOpenCreateOrder={() => {
+              setEditingOrder(null);
+              setInitialCustomerForOrder(null);
+              setIsCreateOrderOpen(true);
+            }}
+          />
+        )}
+
+        {/* MỤC 4: BẢNG GIÁ (PRICING) */}
         {currentTab === 'pricing' && (
           <PricingManager
             tiers={pricingTiers || []}
@@ -710,7 +736,7 @@ export default function Home() {
           />
         )}
 
-        {/* MỤC 4: BÁO CÁO (REPORTS) */}
+        {/* MỤC 5: BÁO CÁO (REPORTS) */}
         {currentTab === 'reports' && (
           <ReportsManager
             orders={orders || []}

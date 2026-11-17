@@ -523,6 +523,27 @@ export function saveCustomers(customers: Customer[]): void {
   localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
 }
 
+// Đồng bộ danh bạ khách hàng thực tế từ Supabase
+export async function syncCustomersFromServer(orders?: Order[]): Promise<Customer[]> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const res = await fetch('/api/customers');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.customers) && data.customers.length > 0) {
+        saveCustomers(data.customers);
+        return data.customers;
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi đồng bộ khách hàng từ server:', err);
+  }
+  const currentOrders = orders || getStoredOrders();
+  const extracted = extractCustomersFromOrders(currentOrders);
+  saveCustomers(extracted);
+  return extracted;
+}
+
 // =========================================================
 // 8. SAO LƯU & PHỤC HỒI DỮ LIỆU TOÀN HỆ THỐNG (BACKUP & RESTORE)
 // =========================================================
