@@ -56,23 +56,28 @@ export const getTierPackageMetrics = (tier: PricingTier) => {
   let weight = 15;
   let boxCount = 1;
   let packageLabel = 'Trọn gói 1 Thùng 15kg';
+  const spec = tier.packageSpec.toLowerCase();
 
-  if (tier.packageSpec.includes('60kg') || tier.packageSpec.includes('4 Thùng') || tier.productType === 'loai_3') {
+  if (spec.includes('60kg') || spec.includes('4 thùng') || tier.productType === 'loai_3') {
     weight = 60;
     boxCount = tier.productType === 'loai_3' ? 1 : 4;
     packageLabel = tier.productType === 'loai_3' ? 'Trọn gói 1 Thùng 60kg' : 'Trọn gói 4 Thùng (60kg)';
-  } else if (tier.packageSpec.includes('30kg') || tier.packageSpec.includes('2 Thùng')) {
+  } else if (spec.includes('30kg') || spec.includes('2 thùng')) {
     weight = 30;
     boxCount = 2;
     packageLabel = 'Trọn gói 2 Thùng (30kg)';
-  } else if (tier.packageSpec.includes('5kg')) {
+  } else if (spec.includes('15kg')) {
+    weight = 15;
+    boxCount = 1;
+    packageLabel = 'Trọn gói 1 Thùng 15kg';
+  } else if (spec.includes('5kg')) {
     weight = 5;
     boxCount = 1;
     packageLabel = 'Trọn gói 1 Thùng 5kg';
   } else {
     weight = 15;
     boxCount = 1;
-    packageLabel = 'Trọn gói 1 Thùng 15kg';
+    packageLabel = 'Trọn gói 1 Thùng';
   }
 
   const totalPrice = weight * tier.price;
@@ -527,9 +532,21 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
       {editingTier && (() => {
         // Trọng lượng hoặc số lượng gói của tier đang sửa
         const isGift = editingTier.productType === 'gift_box';
-        const weight = isGift
-          ? (editingTier.packageSpec.includes('10') ? 10 : 5)
-          : (editingTier.packageSpec.includes('60kg') ? 60 : editingTier.packageSpec.includes('30kg') ? 30 : editingTier.packageSpec.includes('5kg') ? 5 : 15);
+        const spec = editingTier.packageSpec.toLowerCase();
+        let weight = 15;
+        if (isGift) {
+          weight = spec.includes('10') ? 10 : 5;
+        } else {
+          if (spec.includes('60kg') || spec.includes('4 thùng') || editingTier.productType === 'loai_3') {
+            weight = 60;
+          } else if (spec.includes('30kg') || spec.includes('2 thùng')) {
+            weight = 30;
+          } else if (spec.includes('15kg')) {
+            weight = 15;
+          } else if (spec.includes('5kg')) {
+            weight = 5;
+          }
+        }
 
         const totalRevenuePreview = weight * editPrice;
         const totalCostPreview = weight * editCostPrice;

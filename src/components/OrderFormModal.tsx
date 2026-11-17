@@ -416,7 +416,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       if (t.productType !== preset.type) return false;
       if (preset.id === 'p-gift-5') return t.packageSpec.includes('5');
       if (preset.id === 'p-gift-10') return t.packageSpec.includes('10');
-      if (preset.id === 'p-l1-5kg' || preset.id === 'p-l2-5kg') return t.packageSpec.includes('5kg');
+      if (preset.id === 'p-l1-5kg' || preset.id === 'p-l2-5kg') return t.packageSpec.includes('5kg') && !t.packageSpec.includes('15kg');
       if (preset.id === 'p-l1-2thung-15kg' || preset.id === 'p-l2-2thung-15kg') return t.packageSpec.includes('2 Thùng') || t.packageSpec.includes('30kg');
       if (preset.id === 'p-l1-4thung-15kg' || preset.id === 'p-l2-4thung-15kg') return t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg');
       if (preset.id === 'p-l1-15kg' || preset.id === 'p-l2-15kg') return t.packageSpec.includes('15kg') && !t.packageSpec.includes('2 Thùng') && !t.packageSpec.includes('4 Thùng');
@@ -513,7 +513,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       let matchedTier: PricingTier | undefined;
       if (current.productType === 'loai_1') {
         if (current.weightPerUnit === 5) {
-          matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('5kg'));
+          matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('5kg') && !t.packageSpec.includes('15kg'));
         } else {
           if (newQty >= 4 || totalKg >= 60) {
             matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && (t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg')));
@@ -525,7 +525,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         }
       } else if (current.productType === 'loai_2') {
         if (current.weightPerUnit === 5) {
-          matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && t.packageSpec.includes('5kg'));
+          matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && t.packageSpec.includes('5kg') && !t.packageSpec.includes('15kg'));
         } else {
           if (newQty >= 4 || totalKg >= 60) {
             matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && (t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg')));
