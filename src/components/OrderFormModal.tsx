@@ -412,12 +412,17 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     if (!pricingTiers || pricingTiers.length === 0) {
       return { unitPrice: preset.unitPrice, costPrice: preset.costPrice };
     }
-    const matched = pricingTiers.find(t => 
-      t.productType === preset.type && 
-      (t.packageSpec.toLowerCase().includes(preset.spec.toLowerCase().slice(0, 7)) ||
-       t.packageSpec === preset.spec ||
-       t.productName === preset.name)
-    ) || pricingTiers.find(t => t.productType === preset.type);
+    const matched = pricingTiers.find(t => {
+      if (t.productType !== preset.type) return false;
+      if (preset.id === 'p-gift-5') return t.packageSpec.includes('5');
+      if (preset.id === 'p-gift-10') return t.packageSpec.includes('10');
+      if (preset.id === 'p-l1-5kg' || preset.id === 'p-l2-5kg') return t.packageSpec.includes('5kg');
+      if (preset.id === 'p-l1-2thung-15kg' || preset.id === 'p-l2-2thung-15kg') return t.packageSpec.includes('2 Thùng') || t.packageSpec.includes('30kg');
+      if (preset.id === 'p-l1-4thung-15kg' || preset.id === 'p-l2-4thung-15kg') return t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg');
+      if (preset.id === 'p-l1-15kg' || preset.id === 'p-l2-15kg') return t.packageSpec.includes('15kg') && !t.packageSpec.includes('2 Thùng') && !t.packageSpec.includes('4 Thùng');
+      if (preset.id === 'p-l3-60kg') return true;
+      return t.packageSpec === preset.spec;
+    }) || pricingTiers.find(t => t.productType === preset.type);
 
     return {
       unitPrice: matched ? matched.price : preset.unitPrice,
@@ -429,12 +434,8 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const handleQuickSelect = (preset: QuickPreset) => {
     const { unitPrice, costPrice } = getDynamicTierPrice(preset);
     const totalWeight = preset.type === 'gift_box' ? preset.qty : preset.qty * preset.weightPerUnit;
-    const totalPrice = preset.type === 'gift_box' 
-      ? preset.qty * unitPrice 
-      : totalWeight * unitPrice;
-    const totalCostPrice = preset.type === 'gift_box'
-      ? preset.qty * costPrice
-      : totalWeight * costPrice;
+    const totalPrice = totalWeight * unitPrice;
+    const totalCostPrice = totalWeight * costPrice;
 
     const newItem: OrderItem = {
       id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -493,21 +494,72 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
     if (current.productType === 'gift_box') {
       current.totalWeight = newQty;
-      current.totalPrice = newQty * current.unitPrice;
-      current.totalCostPrice = newQty * (current.costPricePerUnit || 85000);
+      const matchedTier = pricingTiers?.find(t => 
+        t.productType === 'gift_box' && (newQty >= 10 ? t.packageSpec.includes('10') : t.packageSpec.includes('5'))
+      ) || pricingTiers?.find(t => t.productType === 'gift_box');
+
+      const unitPrice = matchedTier ? matchedTier.price : 140000;
+      const costPrice = matchedTier ? (matchedTier.defaultCostPrice ?? 85000) : (current.costPricePerUnit || 85000);
+      current.unitPrice = unitPrice;
+      current.costPricePerUnit = costPrice;
+      current.totalPrice = newQty * unitPrice;
+      current.totalCostPrice = newQty * costPrice;
+      current.packageSpec = newQty >= 10 ? '10 Hộp trở lên' : `${newQty} Hộp`;
     } else {
-      current.totalWeight = newQty * current.weightPerUnit;
-      if (current.weightPerUnit === 15) {
+      current.totalWeight = newQty * (current.weightPerUnit || 15);
+      const totalKg = current.totalWeight;
+
+      // Tìm bậc giá tương ứng theo số lượng và loại
+      let matchedTier: PricingTier | undefined;
+      if (current.productType === 'loai_1') {
+        if (current.weightPerUnit === 5) {
+          matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('5kg'));
+        } else {
+          if (newQty >= 4 || totalKg >= 60) {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && (t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg')));
+          } else if (newQty >= 2 || totalKg >= 30) {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && (t.packageSpec.includes('2 Thùng') || t.packageSpec.includes('30kg')));
+          } else {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('15kg') && !t.packageSpec.includes('2 Thùng') && !t.packageSpec.includes('4 Thùng'));
+          }
+        }
+      } else if (current.productType === 'loai_2') {
+        if (current.weightPerUnit === 5) {
+          matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && t.packageSpec.includes('5kg'));
+        } else {
+          if (newQty >= 4 || totalKg >= 60) {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && (t.packageSpec.includes('4 Thùng') || t.packageSpec.includes('60kg')));
+          } else if (newQty >= 2 || totalKg >= 30) {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && (t.packageSpec.includes('2 Thùng') || t.packageSpec.includes('30kg')));
+          } else {
+            matchedTier = pricingTiers?.find(t => t.productType === 'loai_2' && t.packageSpec.includes('15kg') && !t.packageSpec.includes('2 Thùng') && !t.packageSpec.includes('4 Thùng'));
+          }
+        }
+      } else if (current.productType === 'loai_3') {
+        matchedTier = pricingTiers?.find(t => t.productType === 'loai_3');
+      }
+
+      if (matchedTier) {
+        current.unitPrice = matchedTier.price;
+        current.costPricePerUnit = matchedTier.defaultCostPrice;
+        if (matchedTier.packageSpec) {
+          current.packageSpec = matchedTier.packageSpec;
+        }
+      } else {
+        // Dự phòng mặc định nếu chưa kịp load tiers
         if (current.productType === 'loai_1') {
-          if (newQty >= 4) current.unitPrice = 70000;
-          else if (newQty >= 2) current.unitPrice = 80000;
+          if (newQty >= 4 || totalKg >= 60) current.unitPrice = 70000;
+          else if (newQty >= 2 || totalKg >= 30) current.unitPrice = 80000;
           else current.unitPrice = 100000;
         } else if (current.productType === 'loai_2') {
-          if (newQty >= 4) current.unitPrice = 60000;
-          else if (newQty >= 2) current.unitPrice = 70000;
+          if (newQty >= 4 || totalKg >= 60) current.unitPrice = 60000;
+          else if (newQty >= 2 || totalKg >= 30) current.unitPrice = 70000;
           else current.unitPrice = 80000;
+        } else if (current.productType === 'loai_3') {
+          current.unitPrice = 40000;
         }
       }
+
       current.totalPrice = current.totalWeight * current.unitPrice;
       current.totalCostPrice = current.totalWeight * (current.costPricePerUnit || 60000);
     }
@@ -620,14 +672,17 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     return QUICK_PRESETS.map(preset => {
       const { unitPrice, costPrice } = getDynamicTierPrice(preset);
       const totalWeight = preset.type === 'gift_box' ? preset.qty : preset.qty * preset.weightPerUnit;
-      const totalVal = Math.round((totalWeight * unitPrice) / 1000);
+      const packageTotal = totalWeight * unitPrice;
       return {
         ...preset,
         unitPrice,
         costPrice,
+        packageTotal,
+        totalWeight,
         priceNote: preset.type === 'gift_box' 
           ? `${formatCurrency(unitPrice)}/hộp`
-          : `${formatCurrency(unitPrice)}/kg (${totalVal}k)`,
+          : `${formatCurrency(unitPrice)}/kg`,
+        packageTotalNote: `= ${formatCurrency(packageTotal)}`,
       };
     });
   }, [getDynamicTierPrice]);
@@ -883,29 +938,37 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                 </div>
 
                 {/* Grid 11 presets */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5 sm:gap-2 max-h-52 overflow-y-auto pr-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1">
                   {filteredPresets.map(preset => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => handleQuickSelect(preset)}
-                      className="p-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 text-left transition-all active:scale-95 group flex flex-col justify-between"
+                      className="p-2 sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all active:scale-95 group flex flex-col justify-between shadow-xs"
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                          <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300">
                             {preset.categoryLabel}
                           </span>
-                          <span className="text-[9px] text-amber-300 font-bold">
+                          <span className="text-[9px] text-amber-300 font-bold bg-black/20 px-1.5 py-0.2 rounded">
                             +{preset.qty} {preset.type === 'gift_box' ? 'hộp' : 'thùng'}
                           </span>
                         </div>
-                        <div className="font-bold text-xs text-white truncate mt-0.5">
+                        <div className="font-bold text-xs text-white truncate mt-1">
                           {preset.spec}
                         </div>
-                        <div className="text-[11px] font-black text-amber-300 mt-0.5">
-                          {preset.priceNote}
+                        <div className="text-xs font-black text-amber-300 mt-1">
+                          {preset.packageTotalNote}
                         </div>
+                        <div className="text-[10px] text-emerald-200/90 font-medium">
+                          ({preset.priceNote})
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-white/10 text-[9px] text-emerald-100 flex items-center justify-between">
+                        <span className="truncate">{preset.shipPolicy}</span>
+                        <span className="text-amber-400 font-black ml-1">+Thêm</span>
                       </div>
                     </button>
                   ))}
@@ -933,12 +996,21 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     className="p-3 bg-white border border-gray-200 rounded-xl shadow-xs flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-xs text-gray-900">{item.productName}</div>
-                      <div className="text-[11px] text-gray-500">
-                        {item.packageSpec} • {formatCurrency(item.unitPrice)}/{item.productType === 'gift_box' ? 'hộp' : 'kg'}
+                      <div className="font-bold text-xs text-gray-900 flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-900 text-[10px] font-black uppercase">
+                          {item.productType === 'gift_box' ? 'Hộp Quà' : `Loại ${item.productType.slice(-1)}`}
+                        </span>
+                        <span>{item.productName}</span>
                       </div>
-                      <div className="text-xs font-black text-emerald-900 mt-0.5">
-                        Thành tiền: {formatCurrency(item.totalPrice)}
+                      <div className="text-[11px] text-gray-600 mt-1">
+                        Quy cách: <strong>{item.packageSpec}</strong> • {item.productType === 'gift_box' ? (
+                          <span>{item.quantity} hộp × {formatCurrency(item.unitPrice)}/hộp</span>
+                        ) : (
+                          <span>{item.quantity} thùng ({item.totalWeight}kg) × {formatCurrency(item.unitPrice)}/kg</span>
+                        )}
+                      </div>
+                      <div className="text-xs font-black text-emerald-950 mt-1 flex items-center gap-2">
+                        <span>Thành tiền: {formatCurrency(item.totalPrice)}</span>
                       </div>
                     </div>
 
@@ -948,6 +1020,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                         type="button"
                         onClick={() => handleStepQuantity(idx, -1)}
                         className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold active:scale-95 text-gray-700"
+                        title="Giảm 1 kiện"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -958,6 +1031,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                         type="button"
                         onClick={() => handleStepQuantity(idx, 1)}
                         className="w-8 h-8 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 flex items-center justify-center font-bold active:scale-95"
+                        title="Tăng 1 kiện"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -965,7 +1039,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(idx)}
-                        className="p-1.5 text-gray-400 hover:text-rose-600 rounded"
+                        className="p-1.5 text-gray-400 hover:text-rose-600 rounded ml-1"
                         title="Xóa món này"
                       >
                         <Trash2 className="w-4 h-4" />

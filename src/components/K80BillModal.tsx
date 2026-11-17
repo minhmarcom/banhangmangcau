@@ -167,7 +167,13 @@ ${isProvisional ? '📄 HÓA ĐƠN TẠM TÍNH' : 'PHIẾU XÁC NHẬN ĐƠN HÀ
 🗓️ Ngày giao dự kiến: ${formatDate(order.expectedDeliveryDate)}
 
 CHI TIẾT ĐƠN HÀNG:
-${order.items.map((i, idx) => `${idx + 1}. ${i.productName} (${i.packageSpec})\n   SL: ${i.quantity} x ${formatCurrency(i.unitPrice)} = ${formatCurrency(i.totalPrice)}`).join('\n')}
+${order.items.map((i, idx) => {
+  const specText = i.packageSpec ? ` (${i.packageSpec})` : '';
+  const qtyDetail = i.productType === 'gift_box'
+    ? `${i.quantity} hộp x ${formatCurrency(i.unitPrice)}/hộp`
+    : `${i.quantity} thùng (${i.totalWeight || (i.quantity * (i.weightPerUnit || 15))}kg) x ${formatCurrency(i.unitPrice)}/kg`;
+  return `${idx + 1}. ${i.productName}${specText}\n   SL: ${qtyDetail} = ${formatCurrency(i.totalPrice)}`;
+}).join('\n')}
 
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
@@ -439,7 +445,11 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                         </div>
                       )}
                       <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: '600', lineHeight: '1.5', marginTop: '2px' }}>
-                        Số lượng: <strong style={{ color: '#064e3b' }}>{item.quantity}</strong> × {formatCurrency(item.unitPrice)}
+                        {item.productType === 'gift_box' ? (
+                          <>Số lượng: <strong style={{ color: '#064e3b' }}>{item.quantity} hộp</strong> × {formatCurrency(item.unitPrice)}/hộp</>
+                        ) : (
+                          <>Số lượng: <strong style={{ color: '#064e3b' }}>{item.quantity} thùng</strong> ({item.totalWeight || (item.quantity * (item.weightPerUnit || 15))}kg) × {formatCurrency(item.unitPrice)}/kg</>
+                        )}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>

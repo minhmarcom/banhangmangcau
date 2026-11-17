@@ -382,8 +382,14 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                           <tr key={idx}>
                             <td className="p-3 font-semibold text-gray-900">{item.productName}</td>
                             <td className="p-3 text-gray-600">{item.packageSpec}</td>
-                            <td className="p-3 text-center font-bold">{item.quantity}</td>
-                            <td className="p-3 text-right text-gray-700">{formatCurrency(item.unitPrice)}</td>
+                            <td className="p-3 text-center font-bold">
+                              {item.productType === 'gift_box' 
+                                ? `${item.quantity} hộp` 
+                                : `${item.quantity} thùng (${item.totalWeight || item.quantity * (item.weightPerUnit || 15)}kg)`}
+                            </td>
+                            <td className="p-3 text-right text-gray-700">
+                              {formatCurrency(item.unitPrice)}/{item.productType === 'gift_box' ? 'hộp' : 'kg'}
+                            </td>
                             <td className="p-3 text-right font-black text-emerald-950">{formatCurrency(item.totalPrice)}</td>
                           </tr>
                         ))}
