@@ -46,7 +46,10 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const depositTotal = depositPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const additionalTotal = additionalPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const totalPaid = depositTotal + additionalTotal;
-  const paymentAmount = order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer;
+  const actualRemaining = Math.max(0, order.totalPayableByCustomer - totalPaid);
+  const isFullyPaid = (totalPaid >= order.totalPayableByCustomer && order.totalPayableByCustomer > 0) || order.paymentStatus === 'paid' || order.paymentStatus === 'fully_paid';
+  const remainingDue = isFullyPaid ? 0 : actualRemaining;
+  const paymentAmount = isFullyPaid ? 0 : remainingDue;
   const transferMemo = order.orderCode.startsWith('TAYNA') ? order.orderCode : `TAYNA ${order.orderCode}`;
 
   const showToast = (msg: string) => {
@@ -183,7 +186,7 @@ ${order.items.map((i, idx) => {
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
 - TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
-${totalPaid > 0 ? `- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}\n` : ''}👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(order.remainingBalance > 0 ? order.remainingBalance : order.totalPayableByCustomer)}
+${totalPaid > 0 ? `- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}\n` : ''}${isFullyPaid ? '👉 ĐÃ THANH TOÁN ĐỦ (0 đ)\n' : `👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(remainingDue)}\n`}
 
 ----------------------------------------
 💳 THÔNG TIN CHUYỂN KHOẢN (MBBANK):
@@ -497,24 +500,44 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 </div>
               )}
 
-              {/* Hộp CÒN PHẢI THANH TOÁN nổi bật */}
-              <div style={{ 
-                marginTop: '10px', 
-                padding: '10px 14px', 
-                backgroundColor: '#fef2f2', 
-                border: '1.5px solid #fecaca', 
-                borderRadius: '8px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
-                <span style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                  CÒN PHẢI THANH TOÁN:
-                </span>
-                <span style={{ fontSize: '16px', fontWeight: '900', color: '#b91c1c', fontVariantNumeric: 'tabular-nums' }}>
-                  {formatCurrency(paymentAmount)}
-                </span>
-              </div>
+              {/* Hộp CÒN PHẢI THANH TOÁN / ĐÃ THANH TOÁN ĐỦ nổi bật */}
+              {isFullyPaid ? (
+                <div style={{ 
+                  marginTop: '10px', 
+                  padding: '10px 14px', 
+                  backgroundColor: '#f0fdf4', 
+                  border: '1.5px solid #86efac', 
+                  borderRadius: '8px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}>
+                  <span style={{ fontSize: '12px', fontWeight: '800', color: '#166534', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+                    ĐÃ THANH TOÁN ĐỦ:
+                  </span>
+                  <span style={{ fontSize: '15px', fontWeight: '900', color: '#15803d', fontVariantNumeric: 'tabular-nums' }}>
+                    0 đ (HOÀN TẤT)
+                  </span>
+                </div>
+              ) : (
+                <div style={{ 
+                  marginTop: '10px', 
+                  padding: '10px 14px', 
+                  backgroundColor: '#fef2f2', 
+                  border: '1.5px solid #fecaca', 
+                  borderRadius: '8px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}>
+                  <span style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+                    CÒN PHẢI THANH TOÁN:
+                  </span>
+                  <span style={{ fontSize: '16px', fontWeight: '900', color: '#b91c1c', fontVariantNumeric: 'tabular-nums' }}>
+                    {formatCurrency(remainingDue)}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* 6. THÔNG TIN CHUYỂN KHOẢN (NGẮN GỌN, TRANG NHÃ, RÕ RÀNG) */}
@@ -559,8 +582,8 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
 
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', gap: '8px' }}>
                 <span style={{ color: '#64748b' }}>Số tiền chuyển:</span>
-                <span style={{ fontWeight: '800', color: '#b91c1c', fontSize: '13px' }}>
-                  {formatCurrency(paymentAmount)}
+                <span style={{ fontWeight: '800', color: isFullyPaid ? '#15803d' : '#b91c1c', fontSize: '13px' }}>
+                  {isFullyPaid ? '0 đ (Đã thanh toán đủ)' : formatCurrency(remainingDue)}
                 </span>
               </div>
 
