@@ -4,7 +4,12 @@ import React, { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Order, SystemSettings } from '@/types';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
-import { printK80Element } from '@/lib/print';
+import { 
+  printElementWithSize, 
+  exportElementToPdf, 
+  PaperSize, 
+  PAPER_SIZES 
+} from '@/lib/print';
 import { 
   Printer, 
   Download, 
@@ -13,7 +18,8 @@ import {
   Check, 
   FileText, 
   Camera, 
-  Loader2
+  Loader2,
+  FileDown
 } from 'lucide-react';
 
 interface K80BillModalProps {
@@ -31,6 +37,8 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [selectedPaperSize, setSelectedPaperSize] = useState<PaperSize>('k80');
   const [capturedImageUrl, setCapturedImageUrl] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProvisional, setIsProvisional] = useState<boolean>(true);
@@ -38,6 +46,8 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const printContentRef = useRef<HTMLDivElement>(null);
 
   if (!isOpen || !order) return null;
+
+  const currentPaperConfig = PAPER_SIZES.find(p => p.id === selectedPaperSize) || PAPER_SIZES[0];
 
   // Tính toán tách cọc và thanh toán thêm
   const depositPayments = (order.payments || []).filter(p => p.isDeposit);
@@ -59,9 +69,32 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
 
   const handlePrint = () => {
     if (printContentRef.current) {
-      printK80Element(printContentRef.current, `HoaDon-TAYNA-${order.orderCode}`);
+      printElementWithSize(printContentRef.current, `HoaDon-TAYNA-${order.orderCode}`, selectedPaperSize);
     } else {
       window.print();
+    }
+  };
+
+  // Xuất file PDF chuẩn khổ để mở trong app "PDF Print" trên điện thoại (hỗ trợ Cắt Smart)
+  const handleExportPdf = async () => {
+    if (!printContentRef.current) return;
+    try {
+      setIsExportingPdf(true);
+      const result = await exportElementToPdf(
+        printContentRef.current,
+        `HoaDon-TAYNA-${order.orderCode}`,
+        selectedPaperSize
+      );
+      if (result.success) {
+        showToast(`Đã xuất PDF khổ ${currentPaperConfig.shortName}!`);
+      } else {
+        showToast('Không thể tạo file PDF, vui lòng thử lại.');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Lỗi khi xuất PDF');
+    } finally {
+      setIsExportingPdf(false);
     }
   };
 
@@ -228,7 +261,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
           </button>
         </div>
 
-        {/* Thanh chọn loại hóa đơn: Tạm tính / Xác nhận đơn & Bật/Tắt QR */}
+        {/* Thanh chọn loại hóa đơn & Chọn khổ giấy (Y hệt chuẩn OneInventory) */}
         <div className="bg-slate-50 px-4 py-2 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -266,7 +299,23 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               <span>{showQrCode ? '✓ Đang hiện QR' : '+ Hiện mã QR'}</span>
             </button>
           </div>
-          <span className="text-[11px] text-emerald-900 font-semibold hidden sm:inline">Khổ in K80</span>
+
+          {/* BỘ CHỌN KHỔ GIẤY (CHUẨN ONEINVENTORY) */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-gray-700">Khổ in:</span>
+            <select
+              value={selectedPaperSize}
+              onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
+              className="bg-white border border-gray-300 rounded-lg px-2.5 py-1 text-xs font-bold text-gray-800 shadow-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+              title="Chọn khổ giấy in hoặc xuất PDF chuẩn kích thước"
+            >
+              {PAPER_SIZES.map((size) => (
+                <option key={size.id} value={size.id}>
+                  {size.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Thông báo Toast ngắn */}
@@ -281,19 +330,18 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
         <div className="flex-1 overflow-y-auto p-3 sm:p-5 bg-slate-100/90 flex justify-center items-start">
           
           {/* ========================================================= */}
-          {/* VÙNG IN BILL K80 & CHỤP ẢNH                               */}
-          {/* Cố định kích thước 390px chuẩn mực, không dùng truncate   */}
+          {/* VÙNG IN BILL & CHỤP ẢNH                                   */}
+          {/* Độ rộng thay đổi mượt mà theo khổ giấy đã chọn            */}
           {/* Flexbox cấu trúc hiện đại không dính chữ, không cắt text   */}
           {/* ========================================================= */}
           <div
             id="tayna-k80-bill"
             ref={printContentRef}
-            className="bg-white text-gray-900 shadow-xl border border-gray-200 select-text rounded-md"
+            className="bg-white text-gray-900 shadow-xl border border-gray-200 select-text rounded-md transition-all duration-200"
             style={{ 
-              width: '380px', 
-              maxWidth: '380px', 
-              minWidth: '380px', 
-              padding: '14px 16px',
+              width: `${currentPaperConfig.previewWidthPx}px`, 
+              maxWidth: '100%', 
+              padding: selectedPaperSize === 'k58' ? '10px 12px' : '14px 16px',
               boxSizing: 'border-box',
               fontFamily: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
               lineHeight: '1.45',
@@ -661,17 +709,37 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
         </div>
 
         {/* Thanh công cụ / Action Buttons */}
-        <div className="p-3 bg-white border-t border-gray-200 flex flex-wrap gap-2 justify-between items-center shrink-0">
-          <div className="text-[11px] text-emerald-800 font-medium hidden sm:block">
-            ✓ Thiết kế chuẩn K80 • Độ phân giải cao HD • Tự động căn lề hoàn hảo
+        <div className="p-3 bg-white border-t border-gray-200 flex flex-col sm:flex-row gap-2 justify-between items-center shrink-0">
+          <div className="text-[11px] text-emerald-800 font-medium hidden md:block">
+            ✓ Đang chọn: <strong>{currentPaperConfig.name}</strong> • Hỗ trợ Cắt Smart trên điện thoại
           </div>
           
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-end">
+            {/* Nút Xuất PDF chuẩn khổ kích thước thật (Cực kỳ quan trọng để app 'PDF Print' Cắt Smart) */}
+            <button
+              onClick={handleExportPdf}
+              disabled={isExportingPdf}
+              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+              title="Xuất PDF chuẩn kích thước để in qua app 'PDF Print' trên điện thoại với tính năng Cắt Smart"
+            >
+              {isExportingPdf ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang tạo PDF...</span>
+                </>
+              ) : (
+                <>
+                  <FileDown className="w-4 h-4" />
+                  <span>Xuất PDF ({currentPaperConfig.shortName})</span>
+                </>
+              )}
+            </button>
+
             {/* Nút Chụp ảnh & Lưu vào điện thoại */}
             <button
               onClick={handleCaptureImage}
               disabled={isCapturing}
-              className="px-3.5 py-2 bg-gradient-to-r from-emerald-700 to-teal-800 text-white hover:from-emerald-800 hover:to-teal-900 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+              className="px-3 py-2 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
               title="Chụp ảnh bill nét cao để gửi khách hoặc lưu vào Thư viện ảnh điện thoại"
             >
               {isCapturing ? (
@@ -682,7 +750,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               ) : (
                 <>
                   <Camera className="w-4 h-4" />
-                  <span>Chụp & Lưu Ảnh</span>
+                  <span>Lưu Ảnh</span>
                 </>
               )}
             </button>
@@ -697,11 +765,11 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               <span className="hidden sm:inline">{copied ? 'Đã chép' : 'Gửi Zalo'}</span>
             </button>
 
-            {/* Nút In K80 */}
+            {/* Nút In Trực Tiếp */}
             <button
               onClick={handlePrint}
-              className="px-3.5 py-2 bg-gray-800 text-white hover:bg-gray-900 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
-              title="In ra máy in nhiệt K80"
+              className="px-3.5 py-2 bg-gray-900 text-white hover:bg-black rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
+              title={`In ra máy in khổ ${currentPaperConfig.shortName}`}
             >
               <Printer className="w-4 h-4" />
               <span>In Bill</span>
