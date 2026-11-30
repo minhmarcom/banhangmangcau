@@ -195,7 +195,7 @@ ${!isFullyPaid && remainingDue > 0 ? `----------------------------------------
 - Số tiền: ${formatCurrency(remainingDue)}
 - Nội dung CK: ${transferMemo}
 ` : ''}
-${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành cảm ơn Quý khách!`;
+${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm ơn Quý khách!`;
 
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -527,22 +527,8 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 </div>
               )}
 
-              {/* TRẠNG THÁI THANH TOÁN (KHÔNG DÙNG SHAPE - THUẦN TEXT CHUẨN IN NHIỆT) */}
-              {isFullyPaid ? (
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  padding: '3px 0', 
-                  borderTop: '1px dashed #cbd5e1', 
-                  marginTop: '4px',
-                  fontSize: '11.5px',
-                  fontWeight: '800',
-                  color: '#15803d'
-                }}>
-                  <span>✓ TRẠNG THÁI:</span>
-                  <span>ĐÃ THANH TOÁN ĐỦ (0 đ)</span>
-                </div>
-              ) : (
+              {/* CÒN PHẢI THANH TOÁN (CHỈ HIỆN KHI CHƯA TRẢ ĐỦ - KHÔNG HIỆN ĐÃ THANH TOÁN ĐỦ ĐỂ TIẾT KIỆM GIẤY) */}
+              {!isFullyPaid && remainingDue > 0 && (
                 <div style={{ 
                   display: 'flex', 
                   justifyContent: 'space-between', 
@@ -662,7 +648,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
             {/* 8. LỜI CẢM ƠN & CHÂN TRANG (SIÊU TIẾT KIỆM GIẤY) */}
             <div style={{ textAlign: 'center', paddingTop: '6px', borderTop: '1px dashed #e2e8f0', marginTop: '6px', lineHeight: '1.35' }}>
               <p style={{ fontSize: '10.5px', fontWeight: '800', color: '#064e3b', margin: '0 0 2px 0' }}>
-                🌿 TAYNA XIN CHÂN THÀNH CẢM ƠN!
+                TAYNA XIN CHÂN THÀNH CẢM ƠN!
               </p>
               <p style={{ fontSize: '9.5px', color: '#64748b', fontStyle: 'italic', margin: '0 0 3px 0' }}>
                 Kính chúc Quý khách ngon miệng!
