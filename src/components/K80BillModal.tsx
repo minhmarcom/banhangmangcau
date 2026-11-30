@@ -329,11 +329,12 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                 fontSize: '10.5px', 
                 color: '#047857', 
                 fontWeight: '600', 
-                fontStyle: 'italic',
                 margin: '0',
                 lineHeight: '1.3'
               }}>
-                {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
+                {settings.brandTagline && !settings.brandTagline.includes('chân núi') && !settings.brandTagline.includes('Bà Đen')
+                  ? settings.brandTagline 
+                  : 'https://mangcaubaden.vn'}
               </p>
             </div>
 

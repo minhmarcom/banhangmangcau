@@ -707,7 +707,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           transaction={selectedTxForReceipt}
           settings={settings || {
             brandName: 'TAYNA – MÃNG CẦU BÀ ĐEN',
-            brandTagline: 'Đặc Sản Núi Bà Đen – Tây Ninh',
+            brandTagline: 'https://mangcaubaden.vn',
             brandWebsite: 'mangcaubaden.vn',
             brandHotline: '0979.888.999',
             brandAddress: 'Tây Ninh',

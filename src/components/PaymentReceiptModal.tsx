@@ -255,11 +255,12 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 fontSize: '11px', 
                 color: '#047857', 
                 fontWeight: '600', 
-                fontStyle: 'italic',
                 margin: '0',
                 lineHeight: '1.4'
               }}>
-                {settings.brandTagline || 'Đặc Sản Núi Bà Đen – Tây Ninh'}
+                {settings.brandTagline && !settings.brandTagline.includes('chân núi') && !settings.brandTagline.includes('Bà Đen')
+                  ? settings.brandTagline 
+                  : 'https://mangcaubaden.vn'}
               </p>
             </div>
 

@@ -3,7 +3,7 @@ import { PricingTier, SystemSettings, Order, StaffMember, ActivityLog } from '@/
 
 export const DEFAULT_SETTINGS: SystemSettings = {
   brandName: 'TAYNA – MÃNG CẦU BÀ ĐEN',
-  brandTagline: 'Đặc sản trứ danh chân núi Bà Đen - Tây Ninh',
+  brandTagline: 'https://mangcaubaden.vn',
   brandWebsite: 'mangcaubaden.vn',
   brandHotline: '0979.888.999',
   brandAddress: 'Ninh Sơn, TP. Tây Ninh, Tỉnh Tây Ninh',
