@@ -311,9 +311,16 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                     <span className="truncate pr-2">
                       {order.items.map(i => `${i.productName} (${i.packageSpec || `${i.quantity} thùng`})`).join(', ')}
                     </span>
-                    <span className="font-black text-emerald-950 text-sm whitespace-nowrap">
-                      {formatCurrency(order.totalPayableByCustomer)}
-                    </span>
+                    <div className="text-right flex flex-col items-end shrink-0">
+                      <span className="font-black text-emerald-950 text-sm whitespace-nowrap">
+                        {formatCurrency(order.totalPayableByCustomer)}
+                      </span>
+                      {(order.discountAmount || 0) > 0 && (
+                        <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                          Giảm -{formatCurrency(order.discountAmount)}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
 

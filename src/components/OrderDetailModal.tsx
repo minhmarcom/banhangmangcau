@@ -419,6 +419,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                       <span className="font-semibold">{formatCurrency(order.totalItemAmount)}</span>
                     </div>
 
+                    {(order.discountAmount || 0) > 0 && (
+                      <div className="flex justify-between text-rose-600 font-semibold">
+                        <span>- Giảm giá / Chiết khấu {order.discountNote ? `(${order.discountNote})` : ''}:</span>
+                        <span className="font-bold">-{formatCurrency(order.discountAmount)}</span>
+                      </div>
+                    )}
+
                     {order.shipping?.hasShipping && (
                       <div className="flex justify-between">
                         <span className="text-slate-600">Phí giao hàng ({order.shipping.payer}):</span>

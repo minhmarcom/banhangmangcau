@@ -120,7 +120,7 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
   }, [filteredOrders]);
 
   // Tổng hợp chỉ số tài chính của danh sách đơn đã lọc (Đồng bộ 100% với Dashboard & Đơn hàng)
-  const totalRevenue = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalItemAmount || 0), 0), [filteredOrders]);
+  const totalRevenue = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalPayableByCustomer ?? o.totalItemAmount ?? 0), 0), [filteredOrders]);
   const totalCost = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalCostAmount || 0), 0), [filteredOrders]);
   const totalNetProfit = useMemo(() => filteredOrders.reduce((s, o) => s + (o.netProfit || 0), 0), [filteredOrders]);
   const totalPaid = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalPaid || 0), 0), [filteredOrders]);
@@ -309,7 +309,12 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
                     <td className="p-3 text-gray-500">{formatDate(o.createdAt)}</td>
                     <td className="p-3 font-semibold">{o.customer.name}</td>
                     <td className="p-3 text-gray-600">{o.items.map(i => `${i.productName} (${i.packageSpec})`).join(', ')}</td>
-                    <td className="p-3 text-right font-medium">{formatCurrency(o.totalItemAmount)}</td>
+                    <td className="p-3 text-right font-medium">
+                      <div>{formatCurrency(o.totalItemAmount)}</div>
+                      {(o.discountAmount || 0) > 0 && (
+                        <div className="text-[10px] text-rose-600 font-semibold">- Giảm {formatCurrency(o.discountAmount)}</div>
+                      )}
+                    </td>
                     <td className="p-3 text-right text-gray-500">
                       {o.shipping?.hasShipping && o.shipping.payer === 'customer' ? formatCurrency(o.shipping.customerShippingFee) : '0 đ'}
                     </td>
@@ -518,7 +523,12 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
                   <tr key={o.id} className="hover:bg-emerald-50/40">
                     <td className="p-3 font-mono font-bold text-emerald-900">{o.orderCode}</td>
                     <td className="p-3 font-semibold">{o.customer.name}</td>
-                    <td className="p-3 text-right font-medium">{formatCurrency(o.totalItemAmount)}</td>
+                    <td className="p-3 text-right font-medium">
+                      <div>{formatCurrency(o.totalItemAmount)}</div>
+                      {(o.discountAmount || 0) > 0 && (
+                        <div className="text-[10px] text-rose-600 font-semibold">- Giảm {formatCurrency(o.discountAmount)}</div>
+                      )}
+                    </td>
                     <td className="p-3 text-right text-gray-600">{formatCurrency(o.totalCostAmount)}</td>
                     <td className="p-3 text-right font-bold text-gray-900">{formatCurrency(o.grossProfit)}</td>
                     <td className="p-3 text-right text-orange-700">{formatCurrency(o.taynaShippingCost)}</td>

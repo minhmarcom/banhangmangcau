@@ -274,6 +274,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const [depositAmount, setDepositAmount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'cash' | 'momo'>('bank_transfer');
 
+  // Giảm giá / Chiết khấu cho khách
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [discountNote, setDiscountNote] = useState<string>('');
+
   // Tùy chọn tự động xuất file Excel giao vận
   const [autoExportExcel, setAutoExportExcel] = useState<boolean>(true);
 
@@ -368,6 +372,8 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       note: '',
     });
 
+    setDiscountAmount(0);
+    setDiscountNote('');
     setDepositAmount(0);
     setPaymentMethod('bank_transfer');
     setCurrentStep(1);
@@ -395,6 +401,8 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         trackingCode: '',
         note: '',
       });
+      setDiscountAmount(editingOrder.discountAmount || 0);
+      setDiscountNote(editingOrder.discountNote || '');
       setDepositAmount(editingOrder.totalDeposit || 0);
       setCurrentStep(1);
     } else {
@@ -404,7 +412,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
   // Tính toán tài chính thời gian thực (vận chuyển tính riêng, không tính vào doanh số & công nợ)
   const totalItemAmount = items.reduce((s, i) => s + (i.totalPrice || 0), 0);
-  const totalPayableByCustomer = totalItemAmount;
+  const totalPayableByCustomer = Math.max(0, totalItemAmount - (discountAmount || 0));
   const remainingBalance = Math.max(0, totalPayableByCustomer - depositAmount);
 
   // Hàm tra cứu Giá Bán và Giá Vốn cập nhật nhất từ Bảng Giá
@@ -629,6 +637,8 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       },
       items,
       totalItemAmount,
+      discountAmount,
+      discountNote,
       shipping: {
         hasShipping: false,
         customerShippingFee: 0,
@@ -638,12 +648,12 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         trackingCode: '',
         note: '',
       },
-      totalPayableByCustomer: totalItemAmount,
+      totalPayableByCustomer,
       totalPaid: depositAmount,
       totalDeposit: depositAmount,
       remainingBalance,
       status: calculatedStatus,
-      paymentStatus: depositAmount >= totalItemAmount ? 'fully_paid' : depositAmount > 0 ? 'partial_deposit' : 'unpaid',
+      paymentStatus: depositAmount >= totalPayableByCustomer ? 'fully_paid' : depositAmount > 0 ? 'partial_deposit' : 'unpaid',
       totalCostAmount: items.reduce((s, i) => s + (i.totalCostPrice || 0), 0),
       taynaShippingCost: 0,
       otherInternalCosts: editingOrder ? editingOrder.otherInternalCosts : 0,
@@ -1115,6 +1125,115 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     </select>
                   </div>
 
+                  {/* GIẢM GIÁ / CHIẾT KHẤU CHO KHÁCH */}
+                  <div className="sm:col-span-2 p-3 bg-rose-50/50 rounded-xl border border-rose-200/80 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-rose-900 flex items-center gap-1.5 text-xs">
+                        <Tag className="w-3.5 h-3.5 text-rose-600" /> Giảm Giá / Chiết Khấu Cho Khách (VNĐ)
+                      </label>
+                      {discountAmount > 0 && (
+                        <span className="text-[11px] font-bold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-full">
+                          Đã giảm: -{formatCurrency(discountAmount)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <input
+                          type="number"
+                          step={10000}
+                          min={0}
+                          max={totalItemAmount}
+                          value={discountAmount || ''}
+                          onChange={(e) => setDiscountAmount(Math.max(0, Math.min(totalItemAmount, Number(e.target.value) || 0)))}
+                          placeholder="Nhập số tiền giảm (VNĐ)..."
+                          className="w-full px-3 py-2 border border-rose-300 rounded-lg font-black text-sm text-rose-950 bg-white placeholder:text-gray-400 placeholder:font-normal focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          value={discountNote}
+                          onChange={(e) => setDiscountNote(e.target.value)}
+                          placeholder="Lý do giảm (VD: Khách quen, Hỗ trợ ship, Bớt lẻ...)"
+                          className="w-full px-3 py-2 border border-rose-200 rounded-lg text-xs text-gray-800 bg-white focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Phím bấm giảm nhanh */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => { setDiscountAmount(0); setDiscountNote(''); }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-all ${
+                          discountAmount === 0 
+                            ? 'bg-rose-700 text-white border-rose-800 shadow-xs' 
+                            : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        0đ (Không giảm)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setDiscountAmount(20000); if (!discountNote) setDiscountNote('Khách quen'); }}
+                        className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-900 rounded-md text-[11px] font-bold border border-rose-200"
+                      >
+                        -20k
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setDiscountAmount(50000); if (!discountNote) setDiscountNote('Ưu đãi'); }}
+                        className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-900 rounded-md text-[11px] font-bold border border-rose-200"
+                      >
+                        -50k
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setDiscountAmount(100000); if (!discountNote) setDiscountNote('Khách sỉ'); }}
+                        className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-900 rounded-md text-[11px] font-bold border border-rose-200"
+                      >
+                        -100k
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { 
+                          const val = Math.round((totalItemAmount * 0.05) / 1000) * 1000;
+                          setDiscountAmount(val);
+                          if (!discountNote) setDiscountNote('Chiết khấu 5%');
+                        }}
+                        className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-900 rounded-md text-[11px] font-bold border border-rose-200"
+                      >
+                        -5%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { 
+                          const val = Math.round((totalItemAmount * 0.1) / 1000) * 1000;
+                          setDiscountAmount(val);
+                          if (!discountNote) setDiscountNote('Chiết khấu 10%');
+                        }}
+                        className="px-2 py-1 bg-white hover:bg-rose-100 text-rose-900 rounded-md text-[11px] font-bold border border-rose-200"
+                      >
+                        -10%
+                      </button>
+                      {totalItemAmount % 100000 > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const remainder = totalItemAmount % 100000;
+                            setDiscountAmount(remainder);
+                            if (!discountNote) setDiscountNote('Bớt số lẻ');
+                          }}
+                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-md text-[11px] font-bold border border-amber-300"
+                        >
+                          Bớt lẻ ({formatCurrency(totalItemAmount % 100000)})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="sm:col-span-2">
                     <label className="font-semibold text-gray-700 block mb-1">
                       Số Tiền Cọc Nhận Trước (VNĐ)
@@ -1154,12 +1273,18 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   </div>
                 </div>
 
-                {/* Tóm tắt tài chính chuẩn: Tiền hàng, Tổng tiền, Tiền cọc, Công nợ */}
+                {/* Tóm tắt tài chính chuẩn: Tiền hàng, Giảm giá, Tổng tiền, Tiền cọc, Công nợ */}
                 <div className="p-3 bg-gray-50 rounded-xl space-y-1.5 border border-gray-200 text-xs mt-2">
                   <div className="flex justify-between text-gray-700 font-semibold">
                     <span>Tổng tiền hàng (Doanh số):</span>
                     <span className="font-black text-gray-950">{formatCurrency(totalItemAmount)}</span>
                   </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-rose-600 font-semibold">
+                      <span>- Giảm giá / Chiết khấu {discountNote ? `(${discountNote})` : ''}:</span>
+                      <span className="font-black">-{formatCurrency(discountAmount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-900 font-black text-sm pt-1 border-t border-gray-200">
                     <span>Tổng khách thanh toán:</span>
                     <span className="text-emerald-950">{formatCurrency(totalPayableByCustomer)}</span>

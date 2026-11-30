@@ -70,10 +70,12 @@ export function recalculateOrder(order: Order): Order {
   };
   const items = Array.isArray(order.items) ? order.items : [];
   const totalItemAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+  const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
+  const discountNote = order.discountNote || '';
   
   // Chi phí ship: TAYNA tính khách riêng bên ngoài, không tính vào doanh số & công nợ hệ thống
   const customerShippingFee = 0;
-  const totalPayableByCustomer = totalItemAmount;
+  const totalPayableByCustomer = Math.max(0, totalItemAmount - discountAmount);
 
   // Tổng tiền đã nhận từ các khoản thanh toán
   const validPayments = Array.isArray(order.payments) ? order.payments : [];
@@ -125,7 +127,7 @@ export function recalculateOrder(order: Order): Order {
     grossProfit = 0;
     netProfit = -(order.otherInternalCosts || 0);
   } else {
-    grossProfit = totalItemAmount - totalCostAmount;
+    grossProfit = totalPayableByCustomer - totalCostAmount;
     netProfit = grossProfit - (order.otherInternalCosts || 0);
   }
 
@@ -135,6 +137,8 @@ export function recalculateOrder(order: Order): Order {
     items,
     status,
     totalItemAmount,
+    discountAmount,
+    discountNote,
     totalPayableByCustomer,
     totalPaid,
     totalDeposit,

@@ -46,14 +46,14 @@ body {
 
 /* TỐI ƯU HÓA ĐẶC BIỆT CHO MÁY IN NHIỆT K80 (80MM THERMAL PRINTER) */
 @page {
-  size: 80mm auto;
   margin: 0mm;
+  size: auto;
 }
 
 @media print {
   @page {
-    size: 80mm auto;
     margin: 0mm;
+    size: auto;
   }
 
   html, body {

@@ -190,6 +190,8 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     'Tổng Số Kiện': o.items.reduce((s, i) => s + (i.quantity || 0), 0),
     'Tổng Khối Lượng (Kg)': o.items.reduce((s, i) => s + (i.totalWeight || 0), 0),
     'Tiền Hàng (VNĐ)': o.totalItemAmount,
+    'Giảm Giá (VNĐ)': o.discountAmount || 0,
+    'Lý Do Giảm': o.discountNote || '',
     'Giá Vốn HTX (VNĐ)': o.totalCostAmount || 0,
     'Lợi Nhuận Ròng (VNĐ)': o.netProfit || 0,
     'Tổng Phải Thu (VNĐ)': o.totalPayableByCustomer,

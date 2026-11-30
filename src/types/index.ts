@@ -145,6 +145,8 @@ export interface Order {
 
   items: OrderItem[];
   totalItemAmount: number;        // Tổng tiền hàng
+  discountAmount?: number;        // Giảm giá / Chiết khấu cho khách (VNĐ)
+  discountNote?: string;          // Lý do giảm giá (Khách quen, Ưu đãi, Bớt số lẻ,...)
 
   shipping: ShippingInfo;
 

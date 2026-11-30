@@ -185,7 +185,7 @@ ${order.items.map((i, idx) => {
 
 TỔNG KẾT:
 - Tiền hàng: ${formatCurrency(order.totalItemAmount)}
-- TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
+${(order.discountAmount || 0) > 0 ? `- Giảm giá / Chiết khấu ${order.discountNote ? `(${order.discountNote})` : ''}: -${formatCurrency(order.discountAmount)}\n` : ''}- TỔNG THANH TOÁN: ${formatCurrency(order.totalPayableByCustomer)}
 ${totalPaid > 0 ? `- Đã thanh toán / cọc: ${formatCurrency(totalPaid)}\n` : ''}${isFullyPaid ? '👉 ĐÃ THANH TOÁN ĐỦ (0 đ)\n' : `👉 CÒN PHẢI THANH TOÁN: ${formatCurrency(remainingDue)}\n`}
 
 ----------------------------------------
@@ -483,6 +483,16 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}🌿 TAYNA xin chân thành c�
                   {formatCurrency(order.totalItemAmount)}
                 </span>
               </div>
+              {((order.discountAmount || 0) > 0) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+                  <span style={{ color: '#b91c1c' }}>
+                    - Giảm giá / Chiết khấu {order.discountNote ? `(${order.discountNote})` : ''}:
+                  </span>
+                  <span style={{ fontWeight: '700', color: '#b91c1c', fontVariantNumeric: 'tabular-nums' }}>
+                    -{formatCurrency(order.discountAmount)}
+                  </span>
+                </div>
+              )}
               {order.shipping?.hasShipping && order.shipping?.payer === 'customer' && (order.shipping?.customerShippingFee || 0) > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
                   <span style={{ color: '#475569' }}>+ Phí vận chuyển:</span>
