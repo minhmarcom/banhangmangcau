@@ -51,6 +51,11 @@ body {
 }
 
 @media print {
+  @page {
+    size: 80mm auto;
+    margin: 0mm;
+  }
+
   html, body {
     width: 80mm !important;
     min-width: 80mm !important;
@@ -59,37 +64,82 @@ body {
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  body * {
-    visibility: hidden;
-  }
-
-  /* Chỉ hiển thị duy nhất nội dung bill K80 */
-  #tayna-k80-bill,
-  #tayna-k80-bill * {
-    visibility: visible;
-  }
-
-  #tayna-k80-bill {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 80mm !important;
-    max-width: 80mm !important;
-    padding: 2mm 3mm !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
-    page-break-after: avoid;
-    page-break-inside: avoid;
-  }
-
-  /* Ẩn toàn bộ modal backdrop, navbar, buttons khi in */
+  /* Ẩn toàn bộ giao diện điều hướng, nút bấm, navbar, header */
   header,
   nav,
+  footer,
+  aside,
   button,
   .print\:hidden {
     display: none !important;
+  }
+
+  /* Gỡ bỏ hoàn toàn fixed, backdrop mờ, flex-center và overflow khi in modal */
+  .fixed.inset-0 {
+    position: static !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .fixed.inset-0 > div {
+    position: static !important;
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    background: transparent !important;
+  }
+
+  /* Ẩn thanh header và thanh nút điều khiển của modal khi in */
+  .fixed.inset-0 > div > div:first-child,
+  .fixed.inset-0 > div > div:nth-child(2),
+  .fixed.inset-0 > div > div:last-child {
+    display: none !important;
+  }
+
+  .fixed.inset-0 .overflow-y-auto {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    display: block !important;
+  }
+
+  /* Chuẩn hóa phần tử Bill K80 & Phiếu Thu K80 khớp chính xác 72mm/80mm */
+  #tayna-k80-bill,
+  #tayna-payment-receipt {
+    position: static !important;
+    width: 72mm !important;
+    min-width: 0 !important;
+    max-width: 72mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 1mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    visibility: visible !important;
+    display: block !important;
+  }
+
+  #tayna-k80-bill *,
+  #tayna-payment-receipt * {
+    visibility: visible !important;
   }
 }

@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Order, SystemSettings } from '@/types';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
+import { printK80Element } from '@/lib/print';
 import { 
   Printer, 
   Download, 
@@ -54,7 +55,11 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    if (printContentRef.current) {
+      printK80Element(printContentRef.current, `HoaDon-TAYNA-${order.orderCode}`);
+    } else {
+      window.print();
+    }
   };
 
   // Chức năng Chụp ảnh màn hình & Lưu vào điện thoại chuẩn HD không lệch text

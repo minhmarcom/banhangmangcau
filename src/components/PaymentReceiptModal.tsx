@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Order, SystemSettings } from '@/types';
 import { formatCurrency, formatDate, formatDateTime, numberToWordsVietnamese } from '@/lib/utils';
+import { printK80Element } from '@/lib/print';
 import { 
   Printer, 
   Download, 
@@ -45,7 +46,11 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    if (printContentRef.current) {
+      printK80Element(printContentRef.current, `PhieuThu-TAYNA-${receiptCode}`);
+    } else {
+      window.print();
+    }
   };
 
   const amount = Number(transaction.amount) || 0;
