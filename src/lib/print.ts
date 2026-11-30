@@ -44,7 +44,7 @@ export const printK80Element = (element: HTMLElement, title: string = 'Hóa đơ
         width: 72mm !important;
         max-width: 72mm !important;
         margin: 0 auto !important;
-        padding: 2mm 0mm !important;
+        padding: 1mm 0mm !important;
       }
     }
 
@@ -126,8 +126,8 @@ export const printK80Element = (element: HTMLElement, title: string = 'Hóa đơ
       width: 80mm;
       max-width: 80mm;
       background: #ffffff;
-      margin: 16px auto;
-      padding: 4mm 4mm 8mm 4mm;
+      margin: 8px auto;
+      padding: 2mm 2mm 4mm 2mm;
       box-shadow: 0 4px 16px rgba(0,0,0,0.08);
       border-radius: 4px;
     }
