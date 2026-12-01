@@ -94,7 +94,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   canViewCost = true,
   canViewProfit = true,
 }) => {
-  const [filterPeriod, setFilterPeriod] = useState<PeriodFilter>('this_month');
+  const [filterPeriod, setFilterPeriod] = useState<PeriodFilter>('all');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
   const [activeTaskFilter, setActiveTaskFilter] = useState<string | null>(null);
@@ -180,13 +180,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // 4. Công nợ khách còn thiếu (Tổng số tiền còn thiếu của các đơn chưa thanh toán đủ)
   const totalCustomerDebt = nonCancelledOrders.reduce((sum, o) => sum + (o.remainingBalance || 0), 0);
 
+  // Tổng số kiện & khối lượng (kg) trong kỳ
+  const totalPackages = nonCancelledOrders.reduce(
+    (sum, o) => sum + (o.items || []).reduce((si, i) => si + (i.quantity || 0), 0),
+    0
+  );
+  const totalWeightKg = nonCancelledOrders.reduce(
+    (sum, o) => sum + (o.items || []).reduce((si, i) => si + (i.totalWeight || 0), 0),
+    0
+  );
+
   // 5. Tổng Hóa đơn HTX thực tế (nhập theo phiếu HTX) & Giá vốn ước tính từ đơn (tham khảo)
   const totalActualHtxInvoices = filteredHtxInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
   const totalEstimatedOrderCost = nonCancelledOrders.reduce((sum, o) => sum + (o.totalCostAmount || 0), 0);
+  const effectiveHtxCost = filteredHtxInvoices.length > 0 ? totalActualHtxInvoices : totalEstimatedOrderCost;
   const totalOtherCosts = nonCancelledOrders.reduce((sum, o) => sum + (o.otherInternalCosts || 0), 0);
 
   // 6. Lợi nhuận thực tế còn lại = Tổng bán ra - Tổng Hóa đơn HTX (- Chi phí ngoài nếu có)
-  const totalNetProfit = expectedRevenue - totalActualHtxInvoices - totalOtherCosts;
+  const totalNetProfit = expectedRevenue - effectiveHtxCost - totalOtherCosts;
 
   // =========================================================
   // DANH SÁCH 3 VIỆC CẦN XỬ LÝ TINH GỌN (LÊN ĐƠN CỌC -> GIAO & TT)
@@ -447,12 +458,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <Receipt className="w-3.5 h-3.5 text-slate-500" />
                       </div>
                       <div className="text-lg font-black text-slate-900 mt-1">
-                        {formatCurrency(totalActualHtxInvoices)}
+                        {formatCurrency(effectiveHtxCost)}
                       </div>
                       <p className="text-[10px] text-slate-500 mt-1">
                         {filteredHtxInvoices.length > 0
                           ? `Tổng ${filteredHtxInvoices.length} hóa đơn HTX đã nhập trong kỳ`
-                          : `Chưa nhập hóa đơn HTX kỳ này (Ước tính đơn: ${formatCurrency(totalEstimatedOrderCost)})`}
+                          : `Ước tính theo ${nonCancelledOrders.length} đơn hàng`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/60">
@@ -490,7 +501,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {formatCurrency(totalNetProfit)}
                     </div>
                     <p className="text-[10px] text-emerald-800/80 mt-1 leading-relaxed">
-                      = Tổng bán ({formatCurrency(expectedRevenue)}) − Hóa đơn HTX ({formatCurrency(totalActualHtxInvoices)})
+                      = Tổng bán ({formatCurrency(expectedRevenue)}) − Vốn HTX ({formatCurrency(effectiveHtxCost)})
                       {totalOtherCosts > 0 ? ` − CP khác (${formatCurrency(totalOtherCosts)})` : ''}
                     </p>
                   </div>
@@ -626,6 +637,165 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
         )}
+      </div>
+
+      {/* ========================================================= */}
+      {/* 4. BẢNG TỔNG HỢP DASHBOARD (SẢN LƯỢNG, DOANH SỐ, CHI TIẾT)*/}
+      {/* ========================================================= */}
+      <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-emerald-700 stroke-[2.2]" />
+              <span>Bảng Tổng Hợp Đơn Hàng &amp; Sản Lượng</span>
+            </h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tổng cộng <strong>{nonCancelledOrders.length} đơn</strong> • <strong>{totalPackages} kiện</strong> • <strong>{totalWeightKg} kg</strong> mãng cầu
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 font-bold">
+              {nonCancelledOrders.length} đơn
+            </span>
+            <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 font-bold border border-blue-100">
+              {totalPackages} kiện
+            </span>
+            <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 font-bold border border-emerald-100">
+              {totalWeightKg} kg
+            </span>
+            {(canViewCost || canViewProfit) && (
+              <button
+                type="button"
+                onClick={() => setShowInternalFinancials(!showInternalFinancials)}
+                className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-black text-white font-bold flex items-center gap-1 transition-colors"
+              >
+                {showInternalFinancials ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{showInternalFinancials ? 'Ẩn Vốn & Lãi' : 'Hiện Vốn & Lãi'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Bảng số liệu chi tiết */}
+        <div className="overflow-x-auto border border-slate-200/80 rounded-2xl">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+              <tr>
+                <th className="p-2.5 sm:p-3 text-center">STT</th>
+                <th className="p-2.5 sm:p-3 whitespace-nowrap">Mã Đơn</th>
+                <th className="p-2.5 sm:p-3 whitespace-nowrap">Ngày Đặt</th>
+                <th className="p-2.5 sm:p-3 whitespace-nowrap">Khách Hàng</th>
+                <th className="p-2.5 sm:p-3">Sản Phẩm &amp; Quy Cách</th>
+                <th className="p-2.5 sm:p-3 text-center">Kiện</th>
+                <th className="p-2.5 sm:p-3 text-center">Kg</th>
+                <th className="p-2.5 sm:p-3 text-right whitespace-nowrap">Tiền Hàng</th>
+                {showInternalFinancials && canViewCost && (
+                  <th className="p-2.5 sm:p-3 text-right whitespace-nowrap text-amber-900 bg-amber-50/60">Vốn HTX</th>
+                )}
+                {showInternalFinancials && canViewProfit && (
+                  <th className="p-2.5 sm:p-3 text-right whitespace-nowrap text-emerald-900 bg-emerald-50/60">Lợi Nhuận</th>
+                )}
+                <th className="p-2.5 sm:p-3 text-right whitespace-nowrap">Đã Thu</th>
+                <th className="p-2.5 sm:p-3 text-center whitespace-nowrap">Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {nonCancelledOrders.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={10 + (showInternalFinancials && canViewCost ? 1 : 0) + (showInternalFinancials && canViewProfit ? 1 : 0)}
+                    className="p-6 text-center text-slate-400"
+                  >
+                    Chưa có đơn hàng nào trong kỳ đang chọn.
+                  </td>
+                </tr>
+              ) : (
+                nonCancelledOrders.map((order, idx) => {
+                  const pkgCount = (order.items || []).reduce((s, i) => s + (i.quantity || 0), 0);
+                  const weightKg = (order.items || []).reduce((s, i) => s + (i.totalWeight || 0), 0);
+                  const badge = getOrderStatusBadge(order.status);
+                  return (
+                    <tr
+                      key={order.id}
+                      onClick={() => onSelectOrder(order)}
+                      className="hover:bg-emerald-50/40 cursor-pointer transition-colors"
+                    >
+                      <td className="p-2.5 sm:p-3 text-center font-semibold text-slate-500">{idx + 1}</td>
+                      <td className="p-2.5 sm:p-3 font-mono font-bold text-emerald-900 whitespace-nowrap">
+                        {order.orderCode}
+                      </td>
+                      <td className="p-2.5 sm:p-3 text-slate-600 whitespace-nowrap">
+                        {formatDate(order.createdAt)}
+                      </td>
+                      <td className="p-2.5 sm:p-3 font-bold text-slate-900 whitespace-nowrap">
+                        {order.customer?.name || 'Khách lẻ'}
+                      </td>
+                      <td className="p-2.5 sm:p-3 text-slate-600 min-w-[180px]">
+                        {(order.items || [])
+                          .map((i) => `${i.productName} (${i.packageSpec}) x${i.quantity}`)
+                          .join('; ')}
+                      </td>
+                      <td className="p-2.5 sm:p-3 text-center font-bold text-slate-800">{pkgCount}</td>
+                      <td className="p-2.5 sm:p-3 text-center font-bold text-slate-800">{weightKg}</td>
+                      <td className="p-2.5 sm:p-3 text-right font-black text-slate-950 whitespace-nowrap">
+                        {formatCurrency(order.totalPayableByCustomer)}
+                      </td>
+                      {showInternalFinancials && canViewCost && (
+                        <td className="p-2.5 sm:p-3 text-right font-bold text-amber-900 bg-amber-50/30 whitespace-nowrap">
+                          {formatCurrency(order.totalCostAmount)}
+                        </td>
+                      )}
+                      {showInternalFinancials && canViewProfit && (
+                        <td className="p-2.5 sm:p-3 text-right font-black text-emerald-800 bg-emerald-50/30 whitespace-nowrap">
+                          {formatCurrency(order.netProfit)}
+                        </td>
+                      )}
+                      <td className="p-2.5 sm:p-3 text-right font-semibold text-blue-700 whitespace-nowrap">
+                        {formatCurrency(order.totalPaid)}
+                      </td>
+                      <td className="p-2.5 sm:p-3 text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.color}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+            {nonCancelledOrders.length > 0 && (
+              <tfoot className="bg-emerald-950 text-white font-black text-xs">
+                <tr>
+                  <td colSpan={5} className="p-3 text-right uppercase tracking-wide">
+                    Tổng Cộng ({nonCancelledOrders.length} đơn):
+                  </td>
+                  <td className="p-3 text-center text-emerald-200">{totalPackages}</td>
+                  <td className="p-3 text-center text-emerald-200">{totalWeightKg}</td>
+                  <td className="p-3 text-right whitespace-nowrap text-white">
+                    {formatCurrency(expectedRevenue)}
+                  </td>
+                  {showInternalFinancials && canViewCost && (
+                    <td className="p-3 text-right whitespace-nowrap text-amber-300">
+                      {formatCurrency(effectiveHtxCost)}
+                    </td>
+                  )}
+                  {showInternalFinancials && canViewProfit && (
+                    <td className="p-3 text-right whitespace-nowrap text-emerald-300">
+                      {formatCurrency(totalNetProfit)}
+                    </td>
+                  )}
+                  <td className="p-3 text-right whitespace-nowrap text-blue-200">
+                    {formatCurrency(nonCancelledOrders.reduce((s, o) => s + (o.totalPaid || 0), 0))}
+                  </td>
+                  <td className="p-3 text-center text-emerald-200">
+                    Nợ: {formatCurrency(totalCustomerDebt)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
       </div>
 
     </div>
