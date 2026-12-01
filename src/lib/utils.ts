@@ -6,6 +6,21 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function toVietnamDateKey(dateString: string | Date | undefined | null): string {
+  if (!dateString) return '';
+  if (typeof dateString === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateString.trim())) {
+    return dateString.trim();
+  }
+  const d = typeof dateString === 'string' ? new Date(dateString) : dateString;
+  if (isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
 export function formatCurrency(amount: number | undefined | null): string {
   if (amount === undefined || amount === null || isNaN(amount)) return '0 đ';
   return new Intl.NumberFormat('vi-VN').format(amount) + ' đ';

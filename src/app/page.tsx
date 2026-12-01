@@ -8,6 +8,7 @@ import {
   SystemSettings, 
   PaymentTransaction, 
   HTXDeliverySlip,
+  HTXInvoice,
   StaffMember,
   ActivityLog,
   Customer,
@@ -40,7 +41,10 @@ import {
   recordDeletedOrder,
   syncSettingsFromServer,
   syncPricingTiersFromServer,
-  syncCustomersFromServer
+  syncCustomersFromServer,
+  getStoredHtxInvoices,
+  saveHtxInvoicesLocal,
+  syncHtxInvoicesFromServer
 } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
@@ -49,7 +53,7 @@ import { Navbar } from '@/components/Navbar';
 import { DashboardView } from '@/components/DashboardView';
 import { OrdersManager } from '@/components/OrdersManager';
 import { PricingManager } from '@/components/PricingManager';
-import { ReportsManager } from '@/components/ReportsManager';
+import { ReportsManager, ReportType } from '@/components/ReportsManager';
 import { CustomersManager } from '@/components/CustomersManager';
 import { DocumentVault } from '@/components/DocumentVault';
 import { MoreView } from '@/components/MoreView';
@@ -59,6 +63,7 @@ import { OrderDetailModal } from '@/components/OrderDetailModal';
 import { K80BillModal } from '@/components/K80BillModal';
 import { BankReceiptOcrModal } from '@/components/BankReceiptOcrModal';
 import { HTXSlipOcrModal } from '@/components/HTXSlipOcrModal';
+import { HTXInvoiceModal } from '@/components/HTXInvoiceModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { ExcelExportModal } from '@/components/ExcelExportModal';
 import { LoginScreen } from '@/components/LoginScreen';
@@ -83,12 +88,16 @@ export default function Home() {
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [htxInvoices, setHtxInvoices] = useState<HTXInvoice[]>([]);
+  const [reportSubTab, setReportSubTab] = useState<ReportType>('orders');
 
   // Modals state
   const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false);
   const [isExcelExportOpen, setIsExcelExportOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [initialCustomerForOrder, setInitialCustomerForOrder] = useState<Customer | null>(null);
+  const [isHtxInvoiceModalOpen, setIsHtxInvoiceModalOpen] = useState(false);
+  const [editingHtxInvoice, setEditingHtxInvoice] = useState<HTXInvoice | null>(null);
   
   const [selectedOrderForDetail, setSelectedOrderForDetail] = useState<Order | null>(null);
   const [selectedOrderForK80, setSelectedOrderForK80] = useState<Order | null>(null);
@@ -150,6 +159,7 @@ export default function Home() {
     setStaffList(loadedStaff);
     setActivityLogs(getStoredActivityLogs());
     setCustomers(getStoredCustomers(loadedOrders));
+    setHtxInvoices(getStoredHtxInvoices());
 
     // Khởi tạo tab và mở đơn hàng trực tiếp từ URL đường dẫn
     if (typeof window !== 'undefined') {
@@ -227,6 +237,10 @@ export default function Home() {
       setCustomers(syncedCustomers);
     });
 
+    syncHtxInvoicesFromServer().then((syncedInvoices) => {
+      setHtxInvoices(syncedInvoices);
+    });
+
     // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime toàn hệ thống)
     let channel: any = null;
     try {
@@ -249,6 +263,9 @@ export default function Home() {
             () => {
               syncSettingsFromServer().then((syncedSettings) => {
                 setSettings(syncedSettings);
+              }).catch(() => {});
+              syncHtxInvoicesFromServer().then((syncedInvoices) => {
+                setHtxInvoices(syncedInvoices);
               }).catch(() => {});
             }
           )
@@ -607,6 +624,38 @@ export default function Home() {
     setIsCreateOrderOpen(true);
   };
 
+  // Lưu (thêm mới hoặc sửa) Hóa đơn Vốn HTX độc lập
+  const handleSaveHtxInvoice = async (invoicePayload: Partial<HTXInvoice>) => {
+    const res = await fetch('/api/htx-invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invoice: invoicePayload }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Không thể lưu hóa đơn HTX');
+    }
+    if (Array.isArray(data.invoices)) {
+      setHtxInvoices(data.invoices);
+      saveHtxInvoicesLocal(data.invoices);
+    }
+  };
+
+  // Xóa Hóa đơn Vốn HTX
+  const handleDeleteHtxInvoice = async (id: string) => {
+    const res = await fetch(`/api/htx-invoices?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Không thể xóa hóa đơn HTX');
+    }
+    if (Array.isArray(data.invoices)) {
+      setHtxInvoices(data.invoices);
+      saveHtxInvoicesLocal(data.invoices);
+    }
+  };
+
   // Đang tải dữ liệu ban đầu
   if (!isClient) {
     return (
@@ -664,10 +713,19 @@ export default function Home() {
         {currentTab === 'dashboard' && (
           <DashboardView
             orders={orders || []}
+            htxInvoices={htxInvoices || []}
             onOpenCreateOrder={() => {
               setEditingOrder(null);
               setInitialCustomerForOrder(null);
               setIsCreateOrderOpen(true);
+            }}
+            onOpenAddHtxInvoice={() => {
+              setEditingHtxInvoice(null);
+              setIsHtxInvoiceModalOpen(true);
+            }}
+            onOpenHtxLedger={() => {
+              setReportSubTab('cost');
+              handleTabChange('reports');
             }}
             onSelectOrder={(order) => handleSelectOrderForDetail(order)}
             onNavigateToOrdersWithFilter={(filterType) => {
@@ -740,7 +798,18 @@ export default function Home() {
         {currentTab === 'reports' && (
           <ReportsManager
             orders={orders || []}
+            htxInvoices={htxInvoices || []}
             isAdmin={canViewProfit}
+            initialReport={reportSubTab}
+            onOpenAddHtxInvoice={() => {
+              setEditingHtxInvoice(null);
+              setIsHtxInvoiceModalOpen(true);
+            }}
+            onEditHtxInvoice={(inv) => {
+              setEditingHtxInvoice(inv);
+              setIsHtxInvoiceModalOpen(true);
+            }}
+            onDeleteHtxInvoice={handleDeleteHtxInvoice}
           />
         )}
       </main>
@@ -811,7 +880,19 @@ export default function Home() {
         onConfirmHTXSlip={handleConfirmHTXSlip}
       />
 
-      {/* Modal 6: Cài Đặt Hệ Thống */}
+      {/* Modal 6: Nhập / Sửa Hóa Đơn Vốn HTX Độc Lập */}
+      <HTXInvoiceModal
+        isOpen={isHtxInvoiceModalOpen}
+        editingInvoice={editingHtxInvoice}
+        onClose={() => {
+          setIsHtxInvoiceModalOpen(false);
+          setEditingHtxInvoice(null);
+        }}
+        onSave={handleSaveHtxInvoice}
+        onDelete={handleDeleteHtxInvoice}
+      />
+
+      {/* Modal 7: Cài Đặt Hệ Thống */}
       <SettingsModal
         settings={settings}
         isOpen={isSettingsOpen}

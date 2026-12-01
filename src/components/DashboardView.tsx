@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Order, UserRole } from '@/types';
-import { formatCurrency, formatDate, getOrderStatusBadge, getPaymentStatusBadge } from '@/lib/utils';
+import { Order, HTXInvoice } from '@/types';
+import { formatCurrency, formatDate, getOrderStatusBadge, getPaymentStatusBadge, toVietnamDateKey } from '@/lib/utils';
 import { 
   DollarSign, 
   Coins, 
@@ -27,12 +27,16 @@ import {
   ChevronUp,
   Package,
   Layers,
-  Percent
+  Percent,
+  Receipt
 } from 'lucide-react';
 
 interface DashboardViewProps {
   orders: Order[];
+  htxInvoices?: HTXInvoice[];
   onOpenCreateOrder: () => void;
+  onOpenAddHtxInvoice?: () => void;
+  onOpenHtxLedger?: () => void;
   onSelectOrder: (order: Order) => void;
   onNavigateToOrdersWithFilter?: (filterType: string) => void;
   isAdmin: boolean;
@@ -40,11 +44,50 @@ interface DashboardViewProps {
   canViewProfit?: boolean;
 }
 
-type PeriodFilter = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' | 'all' | 'custom';
+type PeriodFilter = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'last_month' | 'this_year' | 'all' | 'custom';
+
+function matchesDatePeriod(
+  dateKey: string,
+  period: PeriodFilter,
+  todayKey: string,
+  yesterdayKey: string,
+  weekStartKey: string,
+  thisMonthYm: string,
+  lastMonthYm: string,
+  thisYear: string,
+  customStart: string,
+  customEnd: string
+): boolean {
+  if (!dateKey) return period === 'all';
+  switch (period) {
+    case 'today':
+      return dateKey === todayKey;
+    case 'yesterday':
+      return dateKey === yesterdayKey;
+    case 'this_week':
+      return dateKey >= weekStartKey && dateKey <= todayKey;
+    case 'this_month':
+      return dateKey.slice(0, 7) === thisMonthYm;
+    case 'last_month':
+      return dateKey.slice(0, 7) === lastMonthYm;
+    case 'this_year':
+      return dateKey.slice(0, 4) === thisYear;
+    case 'custom':
+      if (customStart && customEnd) {
+        return dateKey >= customStart && dateKey <= customEnd;
+      }
+      return true;
+    default:
+      return true;
+  }
+}
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   orders,
+  htxInvoices = [],
   onOpenCreateOrder,
+  onOpenAddHtxInvoice,
+  onOpenHtxLedger,
   onSelectOrder,
   onNavigateToOrdersWithFilter,
   isAdmin,
@@ -58,54 +101,73 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [showInternalFinancials, setShowInternalFinancials] = useState<boolean>(false);
 
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  const todayStr = toVietnamDateKey(now);
+  const [ty, tm, td] = todayStr.split('-').map(Number);
+  const vnTodayDate = new Date(Date.UTC(ty, tm - 1, td));
+
+  const yestDate = new Date(vnTodayDate);
+  yestDate.setUTCDate(yestDate.getUTCDate() - 1);
+  const yesterdayStr = yestDate.toISOString().slice(0, 10);
+
+  const dayOfWeek = vnTodayDate.getUTCDay(); // 0=CN..6=T7
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const mondayDate = new Date(vnTodayDate);
+  mondayDate.setUTCDate(mondayDate.getUTCDate() - diffToMonday);
+  const weekStartStr = mondayDate.toISOString().slice(0, 10);
+
+  const thisMonthYm = todayStr.slice(0, 7);
+  const lastMonthDate = new Date(Date.UTC(ty, tm - 2, 1));
+  const lastMonthYm = lastMonthDate.toISOString().slice(0, 7);
+  const thisYearStr = todayStr.slice(0, 4);
 
   // Lọc đơn hàng theo thời gian được chọn
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       if (order.status === 'deleted') return false;
-      let orderDate = new Date(order.createdAt || Date.now());
-      if (isNaN(orderDate.getTime())) {
-        orderDate = new Date();
-      }
-      const orderDateStr = orderDate.toISOString().split('T')[0];
-
-      if (filterPeriod === 'today') {
-        return orderDateStr === todayStr;
-      }
-      if (filterPeriod === 'yesterday') {
-        const yest = new Date(now);
-        yest.setDate(yest.getDate() - 1);
-        return orderDateStr === yest.toISOString().split('T')[0];
-      }
-      if (filterPeriod === 'this_week') {
-        const firstDayOfWeek = new Date(now);
-        firstDayOfWeek.setDate(now.getDate() - now.getDay());
-        firstDayOfWeek.setHours(0, 0, 0, 0);
-        return orderDate >= firstDayOfWeek;
-      }
-      if (filterPeriod === 'this_month') {
-        return orderDate.getMonth() === now.getMonth() && orderDate.getFullYear() === now.getFullYear();
-      }
-      if (filterPeriod === 'this_year') {
-        return orderDate.getFullYear() === now.getFullYear();
-      }
-      if (filterPeriod === 'custom' && customStart && customEnd) {
-        return orderDateStr >= customStart && orderDateStr <= customEnd;
-      }
-      return true; // all
+      const orderDateKey = toVietnamDateKey(order.createdAt || new Date());
+      return matchesDatePeriod(
+        orderDateKey,
+        filterPeriod,
+        todayStr,
+        yesterdayStr,
+        weekStartStr,
+        thisMonthYm,
+        lastMonthYm,
+        thisYearStr,
+        customStart,
+        customEnd
+      );
     });
-  }, [orders, filterPeriod, customStart, customEnd, todayStr]);
+  }, [orders, filterPeriod, customStart, customEnd, todayStr, yesterdayStr, weekStartStr, thisMonthYm, lastMonthYm, thisYearStr]);
+
+  // Lọc Hóa đơn vốn HTX theo đúng kỳ thời gian được chọn
+  const filteredHtxInvoices = useMemo(() => {
+    return htxInvoices.filter(inv => {
+      const invKey = toVietnamDateKey(inv.invoiceDate);
+      return matchesDatePeriod(
+        invKey,
+        filterPeriod,
+        todayStr,
+        yesterdayStr,
+        weekStartStr,
+        thisMonthYm,
+        lastMonthYm,
+        thisYearStr,
+        customStart,
+        customEnd
+      );
+    });
+  }, [htxInvoices, filterPeriod, customStart, customEnd, todayStr, yesterdayStr, weekStartStr, thisMonthYm, lastMonthYm, thisYearStr]);
 
   // =========================================================
-  // TÍNH TOÁN 6 CHỈ SỐ TÀI CHÍNH CỐT LÕI
+  // TÍNH TOÁN CHỈ SỐ TÀI CHÍNH CỐT LÕI
   // =========================================================
   
   // 1. Doanh thu đã giao thành công (chỉ tính đơn delivered hoặc fully_paid)
   const deliveredOrders = filteredOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid');
   const officialRevenue = deliveredOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
 
-  // Doanh thu dự kiến (tất cả đơn trừ đơn hủy)
+  // Tổng bán ra (tất cả đơn không hủy trong kỳ - đã trừ giảm giá)
   const nonCancelledOrders = filteredOrders.filter(o => o.status !== 'cancelled');
   const expectedRevenue = nonCancelledOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
 
@@ -118,11 +180,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // 4. Công nợ khách còn thiếu (Tổng số tiền còn thiếu của các đơn chưa thanh toán đủ)
   const totalCustomerDebt = nonCancelledOrders.reduce((sum, o) => sum + (o.remainingBalance || 0), 0);
 
-  // 5. Giá vốn nông sản HTX
-  const totalCostHTX = nonCancelledOrders.reduce((sum, o) => sum + (o.totalCostAmount || 0), 0);
+  // 5. Tổng Hóa đơn HTX thực tế (nhập theo phiếu HTX) & Giá vốn ước tính từ đơn (tham khảo)
+  const totalActualHtxInvoices = filteredHtxInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
+  const totalEstimatedOrderCost = nonCancelledOrders.reduce((sum, o) => sum + (o.totalCostAmount || 0), 0);
+  const totalOtherCosts = nonCancelledOrders.reduce((sum, o) => sum + (o.otherInternalCosts || 0), 0);
 
-  // 6. Lợi nhuận ròng
-  const totalNetProfit = deliveredOrders.reduce((sum, o) => sum + (o.netProfit || 0), 0);
+  // 6. Lợi nhuận thực tế còn lại = Tổng bán ra - Tổng Hóa đơn HTX (- Chi phí ngoài nếu có)
+  const totalNetProfit = expectedRevenue - totalActualHtxInvoices - totalOtherCosts;
 
   // =========================================================
   // DANH SÁCH 5 CÔNG VIỆC CẦN XỬ LÝ (ACTIONABLE TASKS)
@@ -184,6 +248,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             { id: 'yesterday', label: 'Hôm qua' },
             { id: 'this_week', label: 'Tuần này' },
             { id: 'this_month', label: 'Tháng này' },
+            { id: 'last_month', label: 'Tháng trước' },
             { id: 'this_year', label: 'Năm nay' },
             { id: 'all', label: 'Tất cả' },
             { id: 'custom', label: 'Tùy chọn' },
@@ -356,48 +421,82 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Nội dung chi tiết Giá vốn & Lợi nhuận (Chỉ hiển thị khi mở rộng) */}
           {showInternalFinancials && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 mt-3 border-t border-slate-100 animate-fade-in">
-              {/* Giá vốn */}
-              {canViewCost && (
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60">
-                  <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold uppercase">
-                    <span>Giá Vốn HTX</span>
-                    <Truck className="w-3.5 h-3.5 text-slate-500" />
+            <div className="pt-4 mt-3 border-t border-slate-100 space-y-3 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Tổng Hóa đơn Vốn HTX thực tế */}
+                {canViewCost && (
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold uppercase">
+                        <span>Tổng Hóa Đơn HTX</span>
+                        <Receipt className="w-3.5 h-3.5 text-slate-500" />
+                      </div>
+                      <div className="text-lg font-black text-slate-900 mt-1">
+                        {formatCurrency(totalActualHtxInvoices)}
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        {filteredHtxInvoices.length > 0
+                          ? `Tổng ${filteredHtxInvoices.length} hóa đơn HTX đã nhập trong kỳ`
+                          : `Chưa nhập hóa đơn HTX kỳ này (Ước tính đơn: ${formatCurrency(totalEstimatedOrderCost)})`}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/60">
+                      {onOpenAddHtxInvoice && (
+                        <button
+                          type="button"
+                          onClick={onOpenAddHtxInvoice}
+                          className="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Nhập HĐ HTX</span>
+                        </button>
+                      )}
+                      {onOpenHtxLedger && (
+                        <button
+                          type="button"
+                          onClick={onOpenHtxLedger}
+                          className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-semibold transition-colors"
+                        >
+                          Xem sổ phiếu
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-lg font-black text-slate-900 mt-1">
-                    {formatCurrency(totalCostHTX)}
-                  </div>
-                  <p className="text-[10px] text-slate-400 mt-1">Chi phí thu mua nông sản tại vườn</p>
-                </div>
-              )}
+                )}
 
-              {/* Lợi nhuận ròng */}
-              {canViewProfit && (
-                <div className="p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200/60">
-                  <div className="flex items-center justify-between text-emerald-800 text-[11px] font-bold uppercase">
-                    <span>Lợi Nhuận Ròng</span>
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
+                {/* Lợi nhuận còn lại = Tổng bán ra - Tổng hóa đơn HTX */}
+                {canViewProfit && (
+                  <div className="p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200/60">
+                    <div className="flex items-center justify-between text-emerald-800 text-[11px] font-bold uppercase">
+                      <span>Lợi Nhuận Còn Lại</span>
+                      <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
+                    </div>
+                    <div className={`text-lg font-black mt-1 ${totalNetProfit >= 0 ? 'text-emerald-950' : 'text-rose-700'}`}>
+                      {formatCurrency(totalNetProfit)}
+                    </div>
+                    <p className="text-[10px] text-emerald-800/80 mt-1 leading-relaxed">
+                      = Tổng bán ({formatCurrency(expectedRevenue)}) − Hóa đơn HTX ({formatCurrency(totalActualHtxInvoices)})
+                      {totalOtherCosts > 0 ? ` − CP khác (${formatCurrency(totalOtherCosts)})` : ''}
+                    </p>
                   </div>
-                  <div className="text-lg font-black text-emerald-950 mt-1">
-                    {formatCurrency(totalNetProfit)}
-                  </div>
-                  <p className="text-[10px] text-emerald-700/80 mt-1">Sau khi trừ giá vốn đơn đã giao</p>
-                </div>
-              )}
+                )}
 
-              {/* Tỷ suất biên lợi nhuận */}
-              {canViewProfit && (
-                <div className="p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/60">
-                  <div className="flex items-center justify-between text-blue-800 text-[11px] font-bold uppercase">
-                    <span>Tỷ Suất Lợi Nhuận</span>
-                    <Percent className="w-3.5 h-3.5 text-blue-700" />
+                {/* Tỷ suất biên lợi nhuận */}
+                {canViewProfit && (
+                  <div className="p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/60">
+                    <div className="flex items-center justify-between text-blue-800 text-[11px] font-bold uppercase">
+                      <span>Tỷ Suất Lợi Nhuận</span>
+                      <Percent className="w-3.5 h-3.5 text-blue-700" />
+                    </div>
+                    <div className="text-lg font-black text-blue-950 mt-1">
+                      {expectedRevenue > 0 ? `${((totalNetProfit / expectedRevenue) * 100).toFixed(1)}%` : '0.0%'}
+                    </div>
+                    <p className="text-[10px] text-blue-700/80 mt-1">
+                      Tính trực tiếp trên Tổng bán ra ({nonCancelledOrders.length} đơn)
+                    </p>
                   </div>
-                  <div className="text-lg font-black text-blue-950 mt-1">
-                    {officialRevenue > 0 ? `${((totalNetProfit / officialRevenue) * 100).toFixed(1)}%` : '0.0%'}
-                  </div>
-                  <p className="text-[10px] text-blue-700/80 mt-1">Hiệu suất sinh lời trên doanh thu</p>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           )}
         </div>

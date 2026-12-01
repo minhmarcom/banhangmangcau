@@ -5,6 +5,7 @@ import {
   SystemSettings, 
   PaymentTransaction, 
   HTXDeliverySlip, 
+  HTXInvoice,
   DocumentItem,
   StaffMember,
   ActivityLog,
@@ -31,6 +32,7 @@ const STORAGE_KEYS = {
   STAFF: 'tayna_staff_v2',
   ACTIVITY_LOGS: 'tayna_activity_logs_v2',
   CUSTOMERS: 'tayna_customers_v2',
+  HTX_INVOICES: 'tayna_htx_invoices_v1',
 };
 
 // Tự động xóa sạch bộ nhớ tạm cũ (v1) trên điện thoại và máy tính để đồng bộ dữ liệu chuẩn xác
@@ -546,6 +548,47 @@ export async function syncCustomersFromServer(orders?: Order[]): Promise<Custome
   const extracted = extractCustomersFromOrders(currentOrders);
   saveCustomers(extracted);
   return extracted;
+}
+
+// =========================================================
+// 7B. SỔ HÓA ĐƠN VỐN HTX THỰC TẾ (ĐỘC LẬP THEO KỲ)
+// =========================================================
+export function getStoredHtxInvoices(): HTXInvoice[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.HTX_INVOICES);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHtxInvoicesLocal(invoices: HTXInvoice[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.HTX_INVOICES, JSON.stringify(invoices));
+  } catch (e) {
+    console.warn('Lỗi lưu cache htx_invoices:', e);
+  }
+}
+
+export async function syncHtxInvoicesFromServer(): Promise<HTXInvoice[]> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const res = await fetch('/api/htx-invoices');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.invoices)) {
+        saveHtxInvoicesLocal(data.invoices);
+        return data.invoices;
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi đồng bộ hóa đơn HTX từ server:', err);
+  }
+  return getStoredHtxInvoices();
 }
 
 // =========================================================

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { Order } from '@/types';
-import { formatCurrency, formatDate, formatDateTime, getOrderStatusBadge, getPaymentStatusBadge } from '@/lib/utils';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Order, HTXInvoice } from '@/types';
+import { formatCurrency, formatDate, formatDateTime, getOrderStatusBadge, getPaymentStatusBadge, toVietnamDateKey } from '@/lib/utils';
 import { exportTaynaBusinessReportToExcel } from '@/lib/excel';
 import { 
   FileSpreadsheet, 
@@ -18,15 +18,24 @@ import {
   Layers, 
   Truck, 
   Coins, 
-  AlertCircle 
+  AlertCircle,
+  Plus,
+  Pencil,
+  Trash2,
+  Receipt
 } from 'lucide-react';
 
 interface ReportsManagerProps {
   orders: Order[];
+  htxInvoices?: HTXInvoice[];
   isAdmin: boolean;
+  initialReport?: ReportType;
+  onOpenAddHtxInvoice?: () => void;
+  onEditHtxInvoice?: (invoice: HTXInvoice) => void;
+  onDeleteHtxInvoice?: (id: string) => void;
 }
 
-type ReportType = 
+export type ReportType = 
   | 'orders' 
   | 'revenue' 
   | 'deposits' 
@@ -36,8 +45,22 @@ type ReportType =
   | 'profit' 
   | 'customers';
 
-export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin }) => {
-  const [activeReport, setActiveReport] = useState<ReportType>('orders');
+export const ReportsManager: React.FC<ReportsManagerProps> = ({
+  orders,
+  htxInvoices = [],
+  isAdmin,
+  initialReport = 'orders',
+  onOpenAddHtxInvoice,
+  onEditHtxInvoice,
+  onDeleteHtxInvoice,
+}) => {
+  const [activeReport, setActiveReport] = useState<ReportType>(initialReport);
+
+  useEffect(() => {
+    if (initialReport) {
+      setActiveReport(initialReport);
+    }
+  }, [initialReport]);
   
   // Bộ lọc
   const [filterMonth, setFilterMonth] = useState<string>('all');
@@ -45,14 +68,14 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
   const [filterCustomer, setFilterCustomer] = useState<string>('all');
   const [filterProductType, setFilterProductType] = useState<string>('all');
 
-  // Lọc dữ liệu đơn hàng
+  // Lọc dữ liệu đơn hàng theo giờ VN (loại bỏ đơn đã xóa hoặc hủy khi tính doanh số)
   const filteredOrders = useMemo(() => {
     return (orders || []).filter(order => {
-      if (!order || order.status === 'deleted') return false;
-      let date = new Date(order.createdAt || Date.now());
-      if (isNaN(date.getTime())) date = new Date();
-      const m = String(date.getMonth() + 1);
-      const y = String(date.getFullYear());
+      if (!order || order.status === 'deleted' || order.status === 'cancelled') return false;
+      const key = toVietnamDateKey(order.createdAt || new Date());
+      const [yStr, mStr] = key ? key.split('-') : ['', ''];
+      const m = mStr ? String(Number(mStr)) : '';
+      const y = yStr || '';
 
       if (filterMonth !== 'all' && m !== filterMonth) return false;
       if (filterYear !== 'all' && y !== filterYear) return false;
@@ -65,6 +88,20 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
       return true;
     });
   }, [orders, filterMonth, filterYear, filterCustomer, filterProductType]);
+
+  // Lọc Hóa đơn HTX theo tháng/năm đang chọn
+  const filteredHtxInvoices = useMemo(() => {
+    return (htxInvoices || []).filter(inv => {
+      const key = toVietnamDateKey(inv.invoiceDate);
+      const [yStr, mStr] = key ? key.split('-') : ['', ''];
+      const m = mStr ? String(Number(mStr)) : '';
+      const y = yStr || '';
+
+      if (filterMonth !== 'all' && m !== filterMonth) return false;
+      if (filterYear !== 'all' && y !== filterYear) return false;
+      return true;
+    });
+  }, [htxInvoices, filterMonth, filterYear]);
 
   // Danh sách khách hàng duy nhất để lọc
   const uniqueCustomers = useMemo(() => {
@@ -119,10 +156,12 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
     return Array.from(map.values());
   }, [filteredOrders]);
 
-  // Tổng hợp chỉ số tài chính của danh sách đơn đã lọc (Đồng bộ 100% với Dashboard & Đơn hàng)
+  // Tổng hợp chỉ số tài chính theo đúng nguyên tắc: Tổng bán ra - Tổng Hóa đơn HTX = Lợi nhuận còn lại
   const totalRevenue = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalPayableByCustomer ?? o.totalItemAmount ?? 0), 0), [filteredOrders]);
-  const totalCost = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalCostAmount || 0), 0), [filteredOrders]);
-  const totalNetProfit = useMemo(() => filteredOrders.reduce((s, o) => s + (o.netProfit || 0), 0), [filteredOrders]);
+  const totalHtxInvoiceCost = useMemo(() => filteredHtxInvoices.reduce((s, inv) => s + (inv.amount || 0), 0), [filteredHtxInvoices]);
+  const totalOtherCosts = useMemo(() => filteredOrders.reduce((s, o) => s + (o.otherInternalCosts || 0), 0), [filteredOrders]);
+  const totalCost = totalHtxInvoiceCost;
+  const totalNetProfit = totalRevenue - totalHtxInvoiceCost - totalOtherCosts;
   const totalPaid = useMemo(() => filteredOrders.reduce((s, o) => s + (o.totalPaid || 0), 0), [filteredOrders]);
   const totalDebt = useMemo(() => filteredOrders.reduce((s, o) => s + (o.remainingBalance || 0), 0), [filteredOrders]);
   const averageMargin = totalRevenue > 0 ? Math.round((totalNetProfit / totalRevenue) * 100) : 0;
@@ -166,7 +205,7 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
           { id: 'revenue', label: '2. Doanh Thu', icon: DollarSign },
           { id: 'deposits', label: '3. Tiền Đặt Cọc', icon: Coins },
           { id: 'debt', label: '4. Công Nợ', icon: AlertCircle },
-          { id: 'cost', label: '5. Giá Nhập HTX', icon: Layers, adminOnly: true },
+          { id: 'cost', label: '5. Sổ Hóa Đơn HTX', icon: Receipt, adminOnly: true },
           { id: 'shipping', label: '6. Vận Chuyển', icon: Truck },
           { id: 'profit', label: '7. Lợi Nhuận', icon: TrendingUp, adminOnly: true },
           { id: 'customers', label: '8. Khách Hàng', icon: User },
@@ -259,20 +298,24 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
 
         {isAdmin && (
           <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-2xs">
-            <span className="text-[11px] font-semibold text-gray-500 block">Tổng Giá Vốn HTX</span>
+            <span className="text-[11px] font-semibold text-gray-500 block">Tổng Hóa Đơn HTX</span>
             <span className="text-sm sm:text-base font-black text-slate-800 block mt-0.5">{formatCurrency(totalCost)}</span>
-            <span className="text-[10px] text-gray-400">Chi phí nhập nông sản</span>
+            <span className="text-[10px] text-gray-400">
+              {filteredHtxInvoices.length > 0 ? `${filteredHtxInvoices.length} phiếu HTX thực tế` : 'Chưa nhập phiếu HTX'}
+            </span>
           </div>
         )}
 
         {isAdmin && (
           <div className="bg-white p-3 sm:p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-emerald-900 block">Lợi Nhuận Ròng</span>
+              <span className="text-[11px] font-semibold text-emerald-900 block">Lợi Nhuận Còn Lại</span>
               <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-bold">{averageMargin}%</span>
             </div>
-            <span className="text-sm sm:text-base font-black text-emerald-800 block mt-0.5">{formatCurrency(totalNetProfit)}</span>
-            <span className="text-[10px] text-emerald-700 font-medium">Lãi thực tế bỏ túi</span>
+            <span className={`text-sm sm:text-base font-black block mt-0.5 ${totalNetProfit >= 0 ? 'text-emerald-800' : 'text-rose-600'}`}>
+              {formatCurrency(totalNetProfit)}
+            </span>
+            <span className="text-[10px] text-emerald-700 font-medium">= Tổng bán − Hóa đơn HTX</span>
           </div>
         )}
 
@@ -436,38 +479,124 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
           </div>
         )}
 
-        {/* 5. BÁO CÁO GIÁ NHẬP HTX (ADMIN ONLY) */}
+        {/* 5. SỔ HÓA ĐƠN VỐN HTX & CHỐT LỢI NHUẬN THỰC TẾ (ADMIN ONLY) */}
         {activeReport === 'cost' && isAdmin && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-teal-50 text-teal-950 font-bold border-b border-teal-200">
-                <tr>
-                  <th className="p-3">Mã đơn TAYNA</th>
-                  <th className="p-3">Nhà cung cấp HTX</th>
-                  <th className="p-3">Phiếu HTX</th>
-                  <th className="p-3">Sản phẩm</th>
-                  <th className="p-3 text-center">Khối lượng (kg)</th>
-                  <th className="p-3 text-right">Đơn giá nhập</th>
-                  <th className="p-3 text-right">Tổng tiền vốn</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredOrders.map(o => {
-                  const slip = o.htxSlips?.[0];
-                  return (
-                    <tr key={o.id} className="hover:bg-gray-50">
-                      <td className="p-3 font-mono font-bold text-teal-950">{o.orderCode}</td>
-                      <td className="p-3 font-semibold text-emerald-900">{slip?.supplierName || 'HTX NN Mãng Cầu Thạnh Tân'}</td>
-                      <td className="p-3 font-mono text-gray-600">{slip?.slipCode || 'Ước tính tiêu chuẩn'}</td>
-                      <td className="p-3">{o.items.map(i => i.productName).join(', ')}</td>
-                      <td className="p-3 text-center font-bold">{slip ? slip.quantityKg : o.items.reduce((s, i) => s + i.totalWeight, 0)} kg</td>
-                      <td className="p-3 text-right text-gray-700">{formatCurrency(slip ? slip.costPricePerKg : o.items[0]?.costPricePerUnit || 60000)}</td>
-                      <td className="p-3 text-right font-bold text-teal-950">{formatCurrency(o.totalCostAmount)}</td>
+          <div className="p-3 sm:p-4 space-y-4">
+            {/* Thanh công cụ + Công thức chốt lời đơn giản */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-black text-emerald-950">
+                  Sổ Hóa Đơn HTX Thạnh Tân ({filteredHtxInvoices.length} phiếu)
+                </div>
+                <div className="text-[11px] text-emerald-800">
+                  Tổng bán ra: <strong>{formatCurrency(totalRevenue)}</strong> − Tổng HĐ HTX: <strong>{formatCurrency(totalHtxInvoiceCost)}</strong>
+                  {totalOtherCosts > 0 ? ` − CP khác: ${formatCurrency(totalOtherCosts)}` : ''} ={' '}
+                  <strong className={totalNetProfit >= 0 ? 'text-emerald-900' : 'text-rose-700'}>
+                    Lợi nhuận: {formatCurrency(totalNetProfit)}
+                  </strong>
+                </div>
+              </div>
+
+              {onOpenAddHtxInvoice && (
+                <button
+                  type="button"
+                  onClick={onOpenAddHtxInvoice}
+                  className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Nhập Hóa Đơn HTX</span>
+                </button>
+              )}
+            </div>
+
+            {/* Bảng các tờ Hóa đơn HTX thực tế */}
+            <div className="overflow-x-auto border border-gray-200 rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-teal-50 text-teal-950 font-bold border-b border-teal-200">
+                  <tr>
+                    <th className="p-3">Ngày phiếu HTX</th>
+                    <th className="p-3">Nội dung / Ghi chú</th>
+                    <th className="p-3 text-center">Ảnh phiếu</th>
+                    <th className="p-3 text-right">Số tiền hóa đơn</th>
+                    <th className="p-3 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredHtxInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-6 text-center text-gray-500">
+                        Chưa có hóa đơn HTX nào trong kỳ này. Bấm <strong>"+ Nhập Hóa Đơn HTX"</strong> để thêm phiếu thực tế.
+                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredHtxInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-gray-50">
+                        <td className="p-3 font-mono font-bold text-teal-950 whitespace-nowrap">
+                          {formatDate(inv.invoiceDate)}
+                        </td>
+                        <td className="p-3 text-gray-700">
+                          {inv.note || <span className="text-gray-400 italic">Không có ghi chú</span>}
+                        </td>
+                        <td className="p-3 text-center">
+                          {inv.slipImageUrl ? (
+                            <a
+                              href={inv.slipImageUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-block px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold hover:bg-blue-100"
+                            >
+                              Xem ảnh
+                            </a>
+                          ) : (
+                            <span className="text-gray-400">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-black text-teal-950 whitespace-nowrap">
+                          {formatCurrency(inv.amount)}
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            {onEditHtxInvoice && (
+                              <button
+                                type="button"
+                                onClick={() => onEditHtxInvoice(inv)}
+                                className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors"
+                                title="Sửa hóa đơn HTX"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {onDeleteHtxInvoice && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Xóa hóa đơn HTX ngày ${formatDate(inv.invoiceDate)} (${formatCurrency(inv.amount)})?`)) {
+                                    onDeleteHtxInvoice(inv.id);
+                                  }
+                                }}
+                                className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                                title="Xóa hóa đơn HTX"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {filteredHtxInvoices.length > 0 && (
+                  <tfoot className="bg-slate-50 border-t-2 border-teal-200 font-black text-teal-950">
+                    <tr>
+                      <td colSpan={3} className="p-3 text-right">TỔNG CỘNG HÓA ĐƠN HTX:</td>
+                      <td className="p-3 text-right text-sm">{formatCurrency(totalHtxInvoiceCost)}</td>
+                      <td className="p-3"></td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
           </div>
         )}
 
@@ -505,38 +634,53 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({ orders, isAdmin 
 
         {/* 7. BÁO CÁO LỢI NHUẬN (ADMIN ONLY) */}
         {activeReport === 'profit' && isAdmin && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-emerald-950 text-emerald-300 font-bold">
-                <tr>
-                  <th className="p-3">Mã đơn</th>
-                  <th className="p-3">Khách hàng</th>
-                  <th className="p-3 text-right">Doanh thu bán</th>
-                  <th className="p-3 text-right">Giá vốn HTX</th>
-                  <th className="p-3 text-right">Lợi nhuận gộp</th>
-                  <th className="p-3 text-right">Cước TAYNA chịu</th>
-                  <th className="p-3 text-right text-emerald-400 font-black">LỢI NHUẬN RÒNG</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredOrders.map(o => (
-                  <tr key={o.id} className="hover:bg-emerald-50/40">
-                    <td className="p-3 font-mono font-bold text-emerald-900">{o.orderCode}</td>
-                    <td className="p-3 font-semibold">{o.customer.name}</td>
-                    <td className="p-3 text-right font-medium">
-                      <div>{formatCurrency(o.totalItemAmount)}</div>
-                      {(o.discountAmount || 0) > 0 && (
-                        <div className="text-[10px] text-rose-600 font-semibold">- Giảm {formatCurrency(o.discountAmount)}</div>
-                      )}
-                    </td>
-                    <td className="p-3 text-right text-gray-600">{formatCurrency(o.totalCostAmount)}</td>
-                    <td className="p-3 text-right font-bold text-gray-900">{formatCurrency(o.grossProfit)}</td>
-                    <td className="p-3 text-right text-orange-700">{formatCurrency(o.taynaShippingCost)}</td>
-                    <td className="p-3 text-right font-black text-emerald-800">{formatCurrency(o.netProfit)}</td>
+          <div className="space-y-3">
+            {/* Bảng chốt lợi nhuận thực tế theo kỳ */}
+            <div className="m-3 p-3.5 rounded-xl bg-emerald-950 text-white flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
+                  Chốt Lợi Nhuận Thực Tế Theo Kỳ
+                </div>
+                <div className="text-xs text-emerald-100 mt-0.5">
+                  Tổng bán ({formatCurrency(totalRevenue)}) − Tổng Hóa đơn HTX ({formatCurrency(totalHtxInvoiceCost)})
+                  {totalOtherCosts > 0 ? ` − CP ngoài (${formatCurrency(totalOtherCosts)})` : ''}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-black text-emerald-300">{formatCurrency(totalNetProfit)}</div>
+                <div className="text-[10px] text-emerald-200/80">Biên lợi nhuận: {averageMargin}%</div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-emerald-900 text-emerald-100 font-bold">
+                  <tr>
+                    <th className="p-3">Mã đơn</th>
+                    <th className="p-3">Khách hàng</th>
+                    <th className="p-3 text-right">Doanh thu bán</th>
+                    <th className="p-3 text-right">Vốn ước tính đơn</th>
+                    <th className="p-3 text-right">Lãi gộp ước tính</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredOrders.map(o => (
+                    <tr key={o.id} className="hover:bg-emerald-50/40">
+                      <td className="p-3 font-mono font-bold text-emerald-900">{o.orderCode}</td>
+                      <td className="p-3 font-semibold">{o.customer.name}</td>
+                      <td className="p-3 text-right font-medium">
+                        <div>{formatCurrency(o.totalPayableByCustomer)}</div>
+                        {(o.discountAmount || 0) > 0 && (
+                          <div className="text-[10px] text-rose-600 font-semibold">- Giảm {formatCurrency(o.discountAmount)}</div>
+                        )}
+                      </td>
+                      <td className="p-3 text-right text-gray-600">{formatCurrency(o.totalCostAmount)}</td>
+                      <td className="p-3 text-right font-bold text-emerald-800">{formatCurrency(o.grossProfit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

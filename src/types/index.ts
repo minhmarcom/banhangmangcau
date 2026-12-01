@@ -105,6 +105,16 @@ export interface HTXDeliverySlip {
   varianceNote?: string;          // Ghi chú chênh lệch nếu có
 }
 
+export interface HTXInvoice {
+  id: string;
+  invoiceDate: string;            // YYYY-MM-DD (Ngày trên hóa đơn / phiếu giao HTX)
+  amount: number;                 // Tổng tiền trên hóa đơn HTX (VNĐ)
+  note?: string;                  // Ghi chú ngắn (tùy chọn)
+  slipImageUrl?: string;          // Ảnh phiếu HTX đính kèm (tùy chọn)
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface ShippingInfo {
   hasShipping: boolean;
   customerShippingFee: number;    // Phí ship báo khách thu
