@@ -386,7 +386,24 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       setOrderCode(editingOrder.orderCode);
       setCreatedAt(editingOrder.createdAt);
       setExpectedDeliveryDate(editingOrder.expectedDeliveryDate);
-      setStatus(editingOrder.status);
+      // Quy chuẩn trạng thái cũ về 3 bước tinh gọn
+      const rawStatus = editingOrder.status as string;
+      let normalizedStatus: OrderStatus = editingOrder.status;
+      if (rawStatus === 'awaiting_deposit' || rawStatus === 'pending_confirmation') {
+        normalizedStatus = 'pending';
+      } else if (
+        rawStatus === 'confirmed' ||
+        rawStatus === 'preparing' ||
+        rawStatus === 'packing' ||
+        rawStatus === 'awaiting_shipment' ||
+        rawStatus === 'processing' ||
+        rawStatus === 'shipping'
+      ) {
+        normalizedStatus = 'deposited';
+      } else if (rawStatus === 'fully_paid') {
+        normalizedStatus = 'delivered';
+      }
+      setStatus(normalizedStatus);
       setNotes(editingOrder.notes || '');
       setCustomerName(editingOrder.customer.name);
       setCustomerPhone(editingOrder.customer.phone);
@@ -603,25 +620,32 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       return;
     }
 
-    // Tạo thanh toán cọc nếu có nhập tiền cọc
+    // Tạo thanh toán cọc hoặc phần thu thêm nếu số tiền nhận > đã ghi nhận trước đó
     let payments: PaymentTransaction[] = editingOrder?.payments ? [...editingOrder.payments] : [];
-    if (depositAmount > 0 && (!editingOrder || (editingOrder.totalDeposit || 0) === 0)) {
+    const existingPaidTotal = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+    if (depositAmount > existingPaidTotal) {
+      const diffAmount = depositAmount - existingPaidTotal;
       payments.push({
         id: 'pay-' + Date.now(),
         orderId: editingOrder ? editingOrder.id : 'ord-' + Date.now(),
         date: new Date().toISOString(),
-        amount: depositAmount,
+        amount: diffAmount,
         paymentMethod,
-        content: `Cọc đơn ${orderCode} - ${customerName}`,
+        content: existingPaidTotal === 0
+          ? `Cọc đơn ${orderCode} - ${customerName}`
+          : `Thanh toán đủ khi nhận hàng ${orderCode} - ${customerName}`,
         payerName: customerName,
         verified: true,
-        isDeposit: true,
+        isDeposit: existingPaidTotal === 0,
       });
     }
 
     let calculatedStatus = status;
-    if (status === 'pending' && depositAmount > 0) {
+    if (calculatedStatus === 'pending' && depositAmount > 0) {
       calculatedStatus = 'deposited';
+    }
+    if (calculatedStatus === 'delivered' && depositAmount >= totalPayableByCustomer && totalPayableByCustomer > 0) {
+      calculatedStatus = 'delivered';
     }
 
     const baseOrder: Order = {
@@ -1095,20 +1119,22 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <label className="font-semibold text-gray-700 block mb-1">Trạng Thái Đơn Hàng</label>
+                    <label className="font-semibold text-gray-700 block mb-1">Trạng Thái Đơn (3 Bước Gọn)</label>
                     <select
                       value={status}
-                      onChange={(e) => setStatus(e.target.value as OrderStatus)}
+                      onChange={(e) => {
+                        const next = e.target.value as OrderStatus;
+                        setStatus(next);
+                        if (next === 'delivered' && depositAmount < totalPayableByCustomer && totalPayableByCustomer > 0) {
+                          setDepositAmount(totalPayableByCustomer);
+                        }
+                      }}
                       className="w-full px-3 py-2 border rounded-lg bg-gray-50 font-bold"
                     >
-                      <option value="pending">Chờ xác nhận</option>
-                      <option value="awaiting_deposit">Chờ đặt cọc</option>
-                      <option value="deposited">Đã đặt cọc</option>
-                      <option value="awaiting_shipment">Chờ đóng thùng</option>
-                      <option value="shipping">Đang giao</option>
-                      <option value="delivered">Đã giao hàng</option>
-                      <option value="fully_paid">Đã thanh toán đủ</option>
-                      <option value="cancelled">Đã hủy</option>
+                      <option value="pending">1. Chờ đặt cọc</option>
+                      <option value="deposited">2. Đã cọc • Chờ giao</option>
+                      <option value="delivered">3. Đã giao &amp; Thanh toán</option>
+                      <option value="cancelled">Đã hủy đơn</option>
                     </select>
                   </div>
 
@@ -1246,28 +1272,47 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       className="w-full px-3 py-2 border rounded-lg font-black text-sm text-emerald-950 bg-emerald-50/50"
                     />
 
-                    {/* Phím tắt cọc nhanh */}
-                    <div className="flex items-center gap-1.5 mt-1.5">
+                    {/* Phím tắt cọc & hoàn tất nhanh */}
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                       <button
                         type="button"
-                        onClick={() => setDepositAmount(0)}
+                        onClick={() => {
+                          setDepositAmount(0);
+                          if (!editingOrder) setStatus('pending');
+                        }}
                         className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 rounded-lg text-[11px] font-semibold text-gray-700"
                       >
                         0đ (Chưa cọc)
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDepositAmount(Math.round(totalPayableByCustomer * 0.5))}
+                        onClick={() => {
+                          setDepositAmount(Math.round(totalPayableByCustomer * 0.5));
+                          if (status === 'pending') setStatus('deposited');
+                        }}
                         className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-[11px] font-bold border border-amber-200"
                       >
                         Cọc 50% ({formatCurrency(Math.round(totalPayableByCustomer * 0.5))})
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDepositAmount(totalPayableByCustomer)}
-                        className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-lg text-[11px] font-bold border border-emerald-200"
+                        onClick={() => {
+                          setDepositAmount(totalPayableByCustomer);
+                          if (status === 'pending') setStatus('deposited');
+                        }}
+                        className="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-900 rounded-lg text-[11px] font-bold border border-teal-200"
                       >
-                        100% (Thu đủ)
+                        Cọc 100% (Chờ giao)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDepositAmount(totalPayableByCustomer);
+                          setStatus('delivered');
+                        }}
+                        className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[11px] font-bold shadow-xs"
+                      >
+                        ✓ Giao &amp; Thu Đủ Ngay
                       </button>
                     </div>
                   </div>

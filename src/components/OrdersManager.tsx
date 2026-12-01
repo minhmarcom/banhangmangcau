@@ -28,7 +28,8 @@ import {
   ShieldAlert,
   Coins,
   X,
-  CreditCard
+  CreditCard,
+  Check
 } from 'lucide-react';
 
 interface OrdersManagerProps {
@@ -36,6 +37,7 @@ interface OrdersManagerProps {
   onSelectOrder: (order: Order) => void;
   onEditOrder: (order: Order) => void;
   onDeleteOrder: (orderId: string) => void;
+  onQuickCompleteOrder?: (order: Order) => Promise<void>;
   onClearAllOrders?: () => void;
   onResetAllOrders?: () => void;
   onOpenCreateOrder: () => void;
@@ -56,6 +58,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   onSelectOrder,
   onEditOrder,
   onDeleteOrder,
+  onQuickCompleteOrder,
   onClearAllOrders,
   onResetAllOrders,
   onOpenCreateOrder,
@@ -69,18 +72,22 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   canViewProfit = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [quickFilter, setQuickFilter] = useState<'all' | 'awaiting_deposit' | 'awaiting_shipment' | 'shipping' | 'delivered' | 'debt'>('all');
+  const [quickFilter, setQuickFilter] = useState<'all' | 'awaiting_deposit' | 'to_deliver' | 'delivered' | 'debt'>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
 
-  // Đếm nhanh số lượng đơn theo từng luồng nghiệp vụ
+  // Đếm nhanh số lượng đơn theo quy trình 3 bước tinh gọn
   const counts = useMemo(() => {
     const validOrders = orders.filter(o => o.status !== 'deleted');
     return {
       all: validOrders.length,
-      awaiting_deposit: validOrders.filter(o => o.status === 'awaiting_deposit' || o.status === 'pending').length,
-      awaiting_shipment: validOrders.filter(o => o.status === 'awaiting_shipment').length,
-      shipping: validOrders.filter(o => o.status === 'shipping').length,
+      awaiting_deposit: validOrders.filter(o =>
+        o.status === 'awaiting_deposit' || o.status === 'pending' || o.status === 'pending_confirmation'
+      ).length,
+      to_deliver: validOrders.filter(o =>
+        ['deposited', 'confirmed', 'preparing', 'packing', 'awaiting_shipment', 'processing', 'shipping'].includes(o.status)
+      ).length,
       delivered: validOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid').length,
       debt: validOrders.filter(o => o.remainingBalance > 0 && o.status !== 'cancelled').length,
     };
@@ -122,10 +129,13 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
 
       if (!matchSearch) return false;
 
-      // Lọc nhanh theo các trạng thái bán hàng
-      if (quickFilter === 'awaiting_deposit') return order.status === 'awaiting_deposit' || order.status === 'pending';
-      if (quickFilter === 'awaiting_shipment') return order.status === 'awaiting_shipment';
-      if (quickFilter === 'shipping') return order.status === 'shipping';
+      // Lọc nhanh theo quy trình 3 bước tinh gọn
+      if (quickFilter === 'awaiting_deposit') {
+        return ['awaiting_deposit', 'pending', 'pending_confirmation'].includes(order.status);
+      }
+      if (quickFilter === 'to_deliver') {
+        return ['deposited', 'confirmed', 'preparing', 'packing', 'awaiting_shipment', 'processing', 'shipping'].includes(order.status);
+      }
       if (quickFilter === 'delivered') return order.status === 'delivered' || order.status === 'fully_paid';
       if (quickFilter === 'debt') return order.remainingBalance > 0 && order.status !== 'cancelled';
 
@@ -195,15 +205,14 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
           </button>
         </div>
 
-        {/* Hàng 2: Bộ lọc trạng thái đơn hàng dạng Segmented Pills vuốt ngang */}
+        {/* Hàng 2: Bộ lọc quy trình 3 bước tinh gọn */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
             { id: 'all', label: `Tất cả (${counts.all})` },
-            { id: 'awaiting_deposit', label: `Chờ cọc (${counts.awaiting_deposit})` },
-            { id: 'awaiting_shipment', label: `Chờ giao (${counts.awaiting_shipment})` },
-            { id: 'shipping', label: `Đang giao (${counts.shipping})` },
-            { id: 'delivered', label: `Đã giao (${counts.delivered})` },
-            { id: 'debt', label: `Còn nợ (${counts.debt})` },
+            { id: 'awaiting_deposit', label: `1. Chờ cọc (${counts.awaiting_deposit})` },
+            { id: 'to_deliver', label: `2. Đã cọc • Chờ giao (${counts.to_deliver})` },
+            { id: 'delivered', label: `3. Đã giao & TT (${counts.delivered})` },
+            ...(counts.debt > 0 ? [{ id: 'debt', label: `Còn nợ (${counts.debt})` }] : []),
           ].map((tab) => (
             <button
               key={tab.id}
@@ -340,6 +349,26 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                   </span>
 
                   <div className="flex items-center gap-1.5">
+                    {/* Nút 1 chạm: Đã giao & Thanh toán đủ */}
+                    {onQuickCompleteOrder && !['delivered', 'fully_paid', 'cancelled'].includes(order.status) && (
+                      <button
+                        disabled={completingOrderId === order.id}
+                        onClick={async () => {
+                          try {
+                            setCompletingOrderId(order.id);
+                            await onQuickCompleteOrder(order);
+                          } finally {
+                            setCompletingOrderId(null);
+                          }
+                        }}
+                        className="py-1.5 px-2.5 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white rounded-xl text-xs font-bold flex items-center gap-1 shadow-xs transition-all disabled:opacity-50"
+                        title="Xác nhận khách đã nhận hàng & thanh toán đủ"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>{completingOrderId === order.id ? 'Đang lưu...' : 'Giao & TT'}</span>
+                      </button>
+                    )}
+
                     {/* In Bill K80 */}
                     <button
                       onClick={() => onOpenK80Bill(order)}

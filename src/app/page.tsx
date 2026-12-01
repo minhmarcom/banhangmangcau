@@ -656,6 +656,76 @@ export default function Home() {
     }
   };
 
+  // Thao tác 1 chạm: Nhận hàng xong -> tự động thu đủ phần còn lại (nếu có) & hoàn tất đơn
+  const handleQuickCompleteOrder = async (order: Order) => {
+    let updatedPayments = [...(order.payments || [])];
+    let nextTotalPaid = order.totalPaid;
+    let nextRemaining = order.remainingBalance;
+    let nextPaymentStatus = order.paymentStatus;
+
+    if (order.remainingBalance > 0) {
+      const payRes = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.id,
+          amount: order.remainingBalance,
+          paymentMethod: 'bank_transfer',
+          isDeposit: false,
+          transactionType: 'payment',
+          transactionDate: new Date().toISOString(),
+          payerName: order.customer?.name || 'Khách hàng',
+          note: 'Thanh toán đủ khi nhận hàng',
+          idempotencyKey: `tx-quick-deliver-${order.orderCode}-${Date.now()}`,
+        }),
+      });
+      const payData = await payRes.json();
+      if (payData.success) {
+        nextTotalPaid = payData.total_paid ?? order.totalPayableByCustomer;
+        nextRemaining = payData.remaining_balance ?? 0;
+        nextPaymentStatus = 'fully_paid';
+        updatedPayments.push({
+          id: payData.transaction_id || `tx-${Date.now()}`,
+          orderId: order.id,
+          date: new Date().toISOString(),
+          amount: order.remainingBalance,
+          paymentMethod: 'bank_transfer',
+          transactionCode: payData.transaction_code,
+          receiptCode: payData.receipt_code,
+          verified: true,
+          isDeposit: false,
+          note: 'Thanh toán đủ khi nhận hàng',
+        });
+      }
+    }
+
+    const fulRes = await fetch('/api/fulfillment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId: order.id,
+        status: 'delivered',
+      }),
+    });
+    const fulData = await fulRes.json();
+    if (fulData.success) {
+      const updatedOrder = recalculateOrder({
+        ...order,
+        status: 'delivered',
+        deliveredDate: new Date().toISOString(),
+        payments: updatedPayments,
+        totalPaid: nextTotalPaid,
+        remainingBalance: nextRemaining,
+        paymentStatus: nextPaymentStatus,
+      });
+      setOrders(prev => {
+        const nextList = prev.map(o => (o.id === order.id ? updatedOrder : o));
+        saveOrdersLocalOnly(nextList);
+        return nextList;
+      });
+    }
+  };
+
   // Đang tải dữ liệu ban đầu
   if (!isClient) {
     return (
@@ -748,6 +818,7 @@ export default function Home() {
               setIsCreateOrderOpen(true);
             }}
             onDeleteOrder={handleDeleteOrder}
+            onQuickCompleteOrder={handleQuickCompleteOrder}
             onClearAllOrders={handleClearAllOrders}
             onResetAllOrders={handleResetOrders}
             onOpenCreateOrder={() => {

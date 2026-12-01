@@ -80,10 +80,53 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   const isPaidInFull = order.remainingBalance <= 0 && order.totalPaid > 0;
   const isOrderCompleted = isFullyDelivered && isPaidInFull;
 
-  // Cập nhật trạng thái giao hàng độc lập
+  // Cập nhật tiến độ 3 bước tinh gọn (khi chọn "3. Đã giao & Thanh toán" tự động thu nốt công nợ nếu còn)
   const handleUpdateFulfillment = async (newStatus: string) => {
     try {
       setIsUpdatingStatus(true);
+
+      let updatedPayments = [...(order.payments || [])];
+      let nextTotalPaid = order.totalPaid;
+      let nextRemaining = order.remainingBalance;
+      let nextPaymentStatus = order.paymentStatus;
+
+      // Quy trình: Nhận hàng = Đã thanh toán đủ
+      if (newStatus === 'delivered' && order.remainingBalance > 0) {
+        const payRes = await fetch('/api/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: order.id,
+            amount: order.remainingBalance,
+            paymentMethod: 'bank_transfer',
+            isDeposit: false,
+            transactionType: 'payment',
+            transactionDate: new Date().toISOString(),
+            payerName: order.customer?.name || 'Khách hàng',
+            note: 'Thanh toán đủ khi nhận hàng',
+            idempotencyKey: `tx-deliver-${order.orderCode}-${Date.now()}`,
+          }),
+        });
+        const payData = await payRes.json();
+        if (payData.success) {
+          nextTotalPaid = payData.total_paid ?? order.totalPayableByCustomer;
+          nextRemaining = payData.remaining_balance ?? 0;
+          nextPaymentStatus = 'fully_paid';
+          updatedPayments.push({
+            id: payData.transaction_id || `tx-${Date.now()}`,
+            orderId: order.id,
+            date: new Date().toISOString(),
+            amount: order.remainingBalance,
+            paymentMethod: 'bank_transfer',
+            transactionCode: payData.transaction_code,
+            receiptCode: payData.receipt_code,
+            verified: true,
+            isDeposit: false,
+            note: 'Thanh toán đủ khi nhận hàng',
+          });
+        }
+      }
+
       const res = await fetch('/api/fulfillment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -98,6 +141,10 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           ...order,
           status: newStatus as any,
           deliveredDate: newStatus === 'delivered' ? new Date().toISOString() : undefined,
+          payments: updatedPayments,
+          totalPaid: nextTotalPaid,
+          remainingBalance: nextRemaining,
+          paymentStatus: nextPaymentStatus,
         });
       }
     } catch (err) {
@@ -250,31 +297,45 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Thanh chuyển trạng thái giao hàng nhanh (Fulfillment Workflow) */}
-          <div className="bg-slate-50 px-3.5 sm:px-6 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {/* Thanh chuyển trạng thái 3 bước tinh gọn: Lên đơn -> Đã cọc -> Giao & Thanh toán */}
+          <div className="bg-slate-50 px-3.5 sm:px-6 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-slate-600 font-bold">
               <Truck className="w-4 h-4 text-emerald-700" />
-              <span>Tiến độ giao hàng:</span>
+              <span>Quy trình đơn:</span>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {[
-                { id: 'pending_confirmation', label: '1. Chờ xác nhận' },
-                { id: 'confirmed', label: '2. Đã xác nhận' },
-                { id: 'preparing', label: '3. Chuẩn bị hàng' },
-                { id: 'shipping', label: '4. Đang giao' },
-                { id: 'delivered', label: '5. Đã giao thành công' },
+                {
+                  id: 'pending_confirmation',
+                  label: '1. Chờ cọc',
+                  match: ['pending_confirmation', 'pending', 'awaiting_deposit'],
+                },
+                {
+                  id: 'confirmed',
+                  label: '2. Đã cọc • Chờ giao',
+                  match: ['confirmed', 'deposited', 'preparing', 'packing', 'awaiting_shipment', 'processing', 'shipping'],
+                },
+                {
+                  id: 'delivered',
+                  label: order.remainingBalance > 0
+                    ? `3. Giao & Thu đủ (${formatCurrency(order.remainingBalance)})`
+                    : '3. Đã giao & Thanh toán',
+                  match: ['delivered', 'fully_paid'],
+                },
               ].map((step) => {
-                const isCurrent = order.status === step.id || (order.status === 'pending' && step.id === 'pending_confirmation') || (order.status === 'awaiting_shipment' && step.id === 'preparing');
+                const isCurrent = step.match.includes(order.status);
                 return (
                   <button
                     key={step.id}
                     disabled={isUpdatingStatus}
                     onClick={() => handleUpdateFulfillment(step.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all ${
                       isCurrent
                         ? 'bg-emerald-800 text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                        : step.id === 'delivered'
+                          ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-300'
+                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
                     }`}
                   >
                     {step.label}

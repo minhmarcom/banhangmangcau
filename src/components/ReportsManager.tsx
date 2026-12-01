@@ -395,9 +395,9 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
                     <td className="p-3 font-semibold">{o.customer.name}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        o.status === 'delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'
+                        (o.status === 'delivered' || o.status === 'fully_paid') ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'
                       }`}>
-                        {o.status === 'delivered' ? '✓ Doanh thu chính thức (Đã giao)' : '⏳ Doanh thu dự kiến (Chưa giao)'}
+                        {(o.status === 'delivered' || o.status === 'fully_paid') ? '✓ Hoàn tất (Đã giao & TT)' : '⏳ Đã cọc / Chờ giao'}
                       </span>
                     </td>
                     <td className="p-3 text-right font-bold text-emerald-950">{formatCurrency(o.totalItemAmount)}</td>

@@ -80,6 +80,7 @@ export interface PaymentTransaction {
   paymentMethod: 'bank_transfer' | 'cash' | 'momo' | 'other';
   content?: string;               // Nội dung chuyển khoản
   transactionCode?: string;       // Mã giao dịch ngân hàng
+  receiptCode?: string;           // Mã phiếu thu
   payerName?: string;             // Tên người chuyển
   bankName?: string;              // Ngân hàng
   receiptImageUrl?: string;       // Ảnh chứng từ chuyển khoản

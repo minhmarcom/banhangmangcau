@@ -189,31 +189,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalNetProfit = expectedRevenue - totalActualHtxInvoices - totalOtherCosts;
 
   // =========================================================
-  // DANH SÁCH 5 CÔNG VIỆC CẦN XỬ LÝ (ACTIONABLE TASKS)
+  // DANH SÁCH 3 VIỆC CẦN XỬ LÝ TINH GỌN (LÊN ĐƠN CỌC -> GIAO & TT)
   // =========================================================
-  const pendingConfirmOrders = useMemo(() => orders.filter(o => o.status === 'pending'), [orders]);
-  const unpaidDepositOrders = useMemo(() => orders.filter(o => o.status === 'awaiting_deposit' || (o.totalDeposit === 0 && o.status !== 'cancelled' && o.status !== 'delivered')), [orders]);
-  const deliverTodayOrders = useMemo(() => orders.filter(o => {
-    if (o.status === 'cancelled' || o.status === 'delivered') return false;
-    const dateStr = o.expectedDeliveryDate ? o.expectedDeliveryDate.split('T')[0] : '';
-    return dateStr === todayStr;
-  }), [orders, todayStr]);
-  const overdueOrders = useMemo(() => orders.filter(o => {
-    if (o.status === 'cancelled' || o.status === 'delivered') return false;
-    const dateStr = o.expectedDeliveryDate ? o.expectedDeliveryDate.split('T')[0] : '';
-    return dateStr && dateStr < todayStr;
-  }), [orders, todayStr]);
-  const deliveredWithDebtOrders = useMemo(() => orders.filter(o => (o.status === 'delivered' || o.status === 'fully_paid') && o.remainingBalance > 0), [orders]);
+  const awaitingDepositOrders = useMemo(
+    () => orders.filter(o =>
+      o.status !== 'cancelled' &&
+      o.status !== 'deleted' &&
+      o.status !== 'delivered' &&
+      o.status !== 'fully_paid' &&
+      (o.totalPaid || 0) === 0
+    ),
+    [orders]
+  );
+
+  const toDeliverOrders = useMemo(
+    () => orders.filter(o =>
+      o.status !== 'cancelled' &&
+      o.status !== 'deleted' &&
+      o.status !== 'delivered' &&
+      o.status !== 'fully_paid' &&
+      (o.totalPaid || 0) > 0
+    ),
+    [orders]
+  );
+
+  const debtOrders = useMemo(
+    () => orders.filter(o =>
+      o.status !== 'cancelled' &&
+      o.status !== 'deleted' &&
+      (o.remainingBalance || 0) > 0
+    ),
+    [orders]
+  );
 
   // Danh sách công việc đang được chọn xem
   const activeTaskListOrders = useMemo(() => {
-    if (activeTaskFilter === 'pending') return pendingConfirmOrders;
-    if (activeTaskFilter === 'unpaid_deposit') return unpaidDepositOrders;
-    if (activeTaskFilter === 'deliver_today') return deliverTodayOrders;
-    if (activeTaskFilter === 'overdue') return overdueOrders;
-    if (activeTaskFilter === 'delivered_debt') return deliveredWithDebtOrders;
+    if (activeTaskFilter === 'awaiting_deposit') return awaitingDepositOrders;
+    if (activeTaskFilter === 'to_deliver') return toDeliverOrders;
+    if (activeTaskFilter === 'debt') return debtOrders;
     return [];
-  }, [activeTaskFilter, pendingConfirmOrders, unpaidDepositOrders, deliverTodayOrders, overdueOrders, deliveredWithDebtOrders]);
+  }, [activeTaskFilter, awaitingDepositOrders, toDeliverOrders, debtOrders]);
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-6 select-none">
@@ -514,96 +529,60 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="text-[11px] text-slate-400 font-medium">Chạm để lọc</span>
         </div>
 
-        {/* Các nút tác vụ dạng thẻ App tiện chạm bằng ngón tay cái */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {/* Tác vụ 1: Chờ xác nhận */}
+        {/* 3 thẻ quy trình tinh gọn tiện chạm trên điện thoại */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Tác vụ 1: Chờ cọc */}
           <button
-            onClick={() => setActiveTaskFilter(activeTaskFilter === 'pending' ? null : 'pending')}
+            onClick={() => setActiveTaskFilter(activeTaskFilter === 'awaiting_deposit' ? null : 'awaiting_deposit')}
             className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
-              activeTaskFilter === 'pending'
+              activeTaskFilter === 'awaiting_deposit'
                 ? 'bg-amber-100 border-amber-500 shadow-sm'
                 : 'bg-amber-50/60 border-amber-200/80 hover:bg-amber-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-amber-900 uppercase">Chờ Xác Nhận</span>
-              <span className="w-5 h-5 rounded-full bg-amber-600 text-white font-black text-xs flex items-center justify-center">
-                {pendingConfirmOrders.length}
+              <span className="text-[11px] font-bold text-amber-900 uppercase">1. Chờ Cọc</span>
+              <span className="w-6 h-6 rounded-full bg-amber-600 text-white font-black text-xs flex items-center justify-center">
+                {awaitingDepositOrders.length}
               </span>
             </div>
-            <p className="text-[11px] text-amber-800 font-medium mt-1">Liên hệ duyệt đơn</p>
+            <p className="text-[11px] text-amber-800 font-medium mt-1">Đơn mới chưa nhận tiền cọc</p>
           </button>
 
-          {/* Tác vụ 2: Chưa cọc */}
+          {/* Tác vụ 2: Đã cọc • Chờ giao */}
           <button
-            onClick={() => setActiveTaskFilter(activeTaskFilter === 'unpaid_deposit' ? null : 'unpaid_deposit')}
+            onClick={() => setActiveTaskFilter(activeTaskFilter === 'to_deliver' ? null : 'to_deliver')}
             className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
-              activeTaskFilter === 'unpaid_deposit'
+              activeTaskFilter === 'to_deliver'
+                ? 'bg-teal-100 border-teal-500 shadow-sm'
+                : 'bg-teal-50/60 border-teal-200/80 hover:bg-teal-100/60'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-teal-900 uppercase">2. Đã Cọc • Chờ Giao</span>
+              <span className="w-6 h-6 rounded-full bg-teal-700 text-white font-black text-xs flex items-center justify-center">
+                {toDeliverOrders.length}
+              </span>
+            </div>
+            <p className="text-[11px] text-teal-800 font-medium mt-1">Nhận hàng xong bấm Giao &amp; TT</p>
+          </button>
+
+          {/* Tác vụ 3: Còn nợ tiền */}
+          <button
+            onClick={() => setActiveTaskFilter(activeTaskFilter === 'debt' ? null : 'debt')}
+            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
+              activeTaskFilter === 'debt'
                 ? 'bg-rose-100 border-rose-500 shadow-sm'
                 : 'bg-rose-50/60 border-rose-200/80 hover:bg-rose-100/60'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-rose-900 uppercase">Chưa Cọc</span>
-              <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black text-xs flex items-center justify-center">
-                {unpaidDepositOrders.length}
+              <span className="text-[11px] font-bold text-rose-900 uppercase">3. Còn Phải Thu</span>
+              <span className="w-6 h-6 rounded-full bg-rose-600 text-white font-black text-xs flex items-center justify-center">
+                {debtOrders.length}
               </span>
             </div>
-            <p className="text-[11px] text-rose-800 font-medium mt-1">Nhắc chuyển cọc</p>
-          </button>
-
-          {/* Tác vụ 3: Cần giao hôm nay */}
-          <button
-            onClick={() => setActiveTaskFilter(activeTaskFilter === 'deliver_today' ? null : 'deliver_today')}
-            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
-              activeTaskFilter === 'deliver_today'
-                ? 'bg-blue-100 border-blue-500 shadow-sm'
-                : 'bg-blue-50/60 border-blue-200/80 hover:bg-blue-100/60'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-blue-900 uppercase">Giao Hôm Nay</span>
-              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center">
-                {deliverTodayOrders.length}
-              </span>
-            </div>
-            <p className="text-[11px] text-blue-800 font-medium mt-1">Chuẩn bị xuất kho</p>
-          </button>
-
-          {/* Tác vụ 4: Giao trễ */}
-          <button
-            onClick={() => setActiveTaskFilter(activeTaskFilter === 'overdue' ? null : 'overdue')}
-            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
-              activeTaskFilter === 'overdue'
-                ? 'bg-purple-100 border-purple-500 shadow-sm'
-                : 'bg-purple-50/60 border-purple-200/80 hover:bg-purple-100/60'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-purple-900 uppercase">Giao Trễ</span>
-              <span className="w-5 h-5 rounded-full bg-purple-600 text-white font-black text-xs flex items-center justify-center">
-                {overdueOrders.length}
-              </span>
-            </div>
-            <p className="text-[11px] text-purple-800 font-medium mt-1">Quá hạn giao hẹn</p>
-          </button>
-
-          {/* Tác vụ 5: Chưa thanh toán đủ */}
-          <button
-            onClick={() => setActiveTaskFilter(activeTaskFilter === 'delivered_debt' ? null : 'delivered_debt')}
-            className={`p-3 rounded-2xl border text-left transition-all active:scale-95 ${
-              activeTaskFilter === 'delivered_debt'
-                ? 'bg-rose-100 border-rose-500 shadow-sm'
-                : 'bg-orange-50/60 border-orange-200/80 hover:bg-orange-100/60'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-orange-900 uppercase">Còn Nợ Tiền</span>
-              <span className="w-5 h-5 rounded-full bg-orange-600 text-white font-black text-xs flex items-center justify-center">
-                {deliveredWithDebtOrders.length}
-              </span>
-            </div>
-            <p className="text-[11px] text-orange-800 font-medium mt-1">Thu hồi công nợ</p>
+            <p className="text-[11px] text-rose-800 font-medium mt-1">Thu đủ khi giao nhận hàng</p>
           </button>
         </div>
 

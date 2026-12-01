@@ -58,23 +58,23 @@ export function formatDateTime(dateString: string | undefined | null): string {
   }
 }
 
-export function getOrderStatusBadge(status: OrderStatus) {
+export function getOrderStatusBadge(status: OrderStatus | string) {
   switch (status) {
     case 'pending':
-      return { label: 'Chờ xác nhận', color: 'bg-amber-100 text-amber-900 border-amber-300' };
+    case 'pending_confirmation':
     case 'awaiting_deposit':
-      return { label: 'Chờ đặt cọc', color: 'bg-orange-100 text-orange-900 border-orange-300' };
+      return { label: 'Chờ cọc', color: 'bg-amber-100 text-amber-900 border-amber-300' };
     case 'deposited':
-      return { label: 'Đã đặt cọc', color: 'bg-teal-100 text-teal-900 border-teal-300' };
+    case 'confirmed':
+    case 'preparing':
+    case 'packing':
     case 'awaiting_shipment':
     case 'processing':
-      return { label: 'Chờ giao (đóng hàng)', color: 'bg-blue-100 text-blue-900 border-blue-300' };
     case 'shipping':
-      return { label: 'Đang giao hàng', color: 'bg-indigo-100 text-indigo-900 border-indigo-300' };
+      return { label: 'Đã cọc • Chờ giao', color: 'bg-teal-100 text-teal-900 border-teal-300' };
     case 'delivered':
-      return { label: 'Đã giao hàng', color: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
     case 'fully_paid':
-      return { label: 'Đã thanh toán đủ', color: 'bg-emerald-600 text-white border-emerald-700' };
+      return { label: 'Đã giao & TT', color: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
     case 'cancelled':
       return { label: 'Đã hủy đơn', color: 'bg-rose-100 text-rose-900 border-rose-300' };
     case 'refunded':
@@ -175,23 +175,23 @@ export function getFulfillmentBadge(status: string | undefined) {
   switch (status) {
     case 'pending_confirmation':
     case 'pending':
-      return { label: 'Chờ xác nhận', color: 'bg-amber-100 text-amber-900 border-amber-300' };
+    case 'awaiting_deposit':
+      return { label: '1. Chờ cọc', color: 'bg-amber-100 text-amber-900 border-amber-300' };
     case 'confirmed':
     case 'deposited':
-      return { label: 'Đã xác nhận', color: 'bg-teal-100 text-teal-900 border-teal-300' };
     case 'preparing':
-    case 'awaiting_shipment':
-      return { label: 'Đang chuẩn bị', color: 'bg-blue-100 text-blue-900 border-blue-300' };
     case 'packing':
-      return { label: 'Đang đóng thùng', color: 'bg-indigo-100 text-indigo-900 border-indigo-300' };
+    case 'awaiting_shipment':
+    case 'processing':
     case 'shipping':
-      return { label: 'Đang giao hàng', color: 'bg-purple-100 text-purple-900 border-purple-300' };
+      return { label: '2. Đã cọc • Chờ giao', color: 'bg-teal-100 text-teal-900 border-teal-300' };
     case 'delivered':
-      return { label: 'Đã giao hàng', color: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
+    case 'fully_paid':
+      return { label: '3. Đã giao & Thanh toán', color: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
     case 'cancelled':
       return { label: 'Đã hủy đơn', color: 'bg-rose-100 text-rose-900 border-rose-300' };
     default:
-      return { label: status || 'Chờ xác nhận', color: 'bg-gray-100 text-gray-800 border-gray-300' };
+      return { label: status || '1. Chờ cọc', color: 'bg-gray-100 text-gray-800 border-gray-300' };
   }
 }
 
