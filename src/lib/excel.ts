@@ -151,7 +151,15 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
   const totalItemAmountAll = orders.reduce((s, o) => s + (o.totalItemAmount || 0), 0);
   const totalPayableAll = orders.reduce((s, o) => s + (o.totalPayableByCustomer || 0), 0);
   const totalPaidAll = orders.reduce((s, o) => s + (o.totalPaid || 0), 0);
-  const totalDepositAll = orders.reduce((s, o) => s + (o.totalDeposit || 0), 0);
+  const totalDepositAll = orders.reduce((s, o) => {
+    const isDeliveredOrClosed =
+      o.status === 'delivered' ||
+      o.status === 'fully_paid' ||
+      o.status === 'cancelled' ||
+      o.status === 'deleted' ||
+      o.paymentStatus === 'refunded';
+    return s + (isDeliveredOrClosed ? 0 : (o.totalDeposit || 0));
+  }, 0);
   const totalDebtAll = orders.reduce((s, o) => s + (o.remainingBalance || 0), 0);
   const totalPackagesAll = orders.reduce((s, o) => s + o.items.reduce((si, i) => si + (i.quantity || 0), 0), 0);
   const totalWeightKgAll = orders.reduce((s, o) => s + o.items.reduce((si, i) => si + (i.totalWeight || 0), 0), 0);
@@ -166,11 +174,11 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ ĐƠN HÀNG XUẤT', 'GIÁ TRỊ THỰC TẾ': `${totalOrdersCount} ĐƠN` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG SỐ KIỆN HÀNG (THÙNG/HỘP)', 'GIÁ TRỊ THỰC TẾ': `${totalPackagesAll} KIỆN` },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG KHỐI LƯỢNG MÃNG CẦU (KG)', 'GIÁ TRỊ THỰC TẾ': `${totalWeightKgAll} KG` },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH SỐ TIỀN HÀNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG DOANH THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalItemAmountAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG GIÁ VỐN HTX (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalCostAll },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG LỢI NHUẬN RÒNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalNetProfitAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG LỢI NHUẬN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalNetProfitAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN ĐÃ THỰC THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalPaidAll },
-    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN CỌC ĐÃ NHẬN (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDepositAll },
+    { 'CHỈ SỐ TỔNG HỢP': 'TỔNG TIỀN CỌC ĐANG GIỮ HÀNG (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDepositAll },
     { 'CHỈ SỐ TỔNG HỢP': 'TỔNG CÔNG NỢ CÒN PHẢI THU (VNĐ)', 'GIÁ TRỊ THỰC TẾ': totalDebtAll },
   ];
   const wsSummary = XLSX.utils.json_to_sheet(summaryData);
@@ -193,10 +201,17 @@ export function exportOrdersMasterExcel(orders: Order[], options?: MasterExportO
     'Giảm Giá (VNĐ)': o.discountAmount || 0,
     'Lý Do Giảm': o.discountNote || '',
     'Giá Vốn HTX (VNĐ)': o.totalCostAmount || 0,
-    'Lợi Nhuận Ròng (VNĐ)': o.netProfit || 0,
+    'Lợi Nhuận (VNĐ)': o.netProfit || 0,
     'Tổng Phải Thu (VNĐ)': o.totalPayableByCustomer,
     'Đã Thanh Toán/Cọc (VNĐ)': o.totalPaid,
-    'Tiền Cọc (VNĐ)': o.totalDeposit,
+    'Tiền Cọc Giữ Hàng (VNĐ)':
+      o.status === 'delivered' ||
+      o.status === 'fully_paid' ||
+      o.status === 'cancelled' ||
+      o.status === 'deleted' ||
+      o.paymentStatus === 'refunded'
+        ? 0
+        : (o.totalDeposit || 0),
     'Còn Nợ (VNĐ)': o.remainingBalance,
     'Trạng Thái Đơn': getStatusLabel(o.status),
     'Trạng Thái Thanh Toán': getPaymentLabel(o.paymentStatus),

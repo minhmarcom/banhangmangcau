@@ -200,8 +200,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // 2. Thực thu (Tổng tiền thực nhận từ thanh toán/tiền mặt/chuyển khoản)
   const totalActualReceived = filteredOrders.reduce((sum, o) => sum + (o.totalPaid || 0), 0);
 
-  // 3. Tiền cọc (Tổng tiền cọc của các đơn đang giữ hàng)
-  const totalDepositAmount = filteredOrders.reduce((sum, o) => sum + (o.totalDeposit || 0), 0);
+  // 3. Tiền cọc đang giữ hàng (chỉ tính đơn chưa giao/chưa hoàn tất; khi đã giao/hoàn tất tự động về 0 đ)
+  const activeDepositOrders = useMemo(
+    () =>
+      nonCancelledOrders.filter(
+        o =>
+          o.status !== 'delivered' &&
+          o.status !== 'fully_paid' &&
+          o.paymentStatus !== 'refunded' &&
+          (o.totalDeposit || 0) > 0
+      ),
+    [nonCancelledOrders]
+  );
+  const totalDepositAmount = activeDepositOrders.reduce((sum, o) => sum + (o.totalDeposit || 0), 0);
 
   // 4. Công nợ khách còn thiếu (Tổng số tiền còn thiếu của các đơn chưa thanh toán đủ)
   const totalCustomerDebt = nonCancelledOrders.reduce((sum, o) => sum + (o.remainingBalance || 0), 0);
@@ -378,12 +389,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ========================================================= */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         
-        {/* CHỈ SỐ 1: DOANH THU ĐÃ GIAO */}
+        {/* CHỈ SỐ 1: DOANH THU */}
         <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                Doanh Thu Đã Giao
+                Doanh Thu
               </span>
               <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <TrendingUp className="w-4 h-4 stroke-[2.2]" />
@@ -394,7 +405,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-            <span>Dự kiến:</span>
+            <span>Tổng doanh thu ({nonCancelledOrders.length} đơn):</span>
             <span className="text-slate-800 font-bold">{formatCurrency(expectedRevenue)}</span>
           </div>
         </div>
@@ -436,8 +447,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-            <span>Giữ chỗ trước</span>
-            <span className="text-amber-800 font-bold">Bảo đảm vụ</span>
+            {totalDepositAmount > 0 ? (
+              <>
+                <span>Đang giữ ({activeDepositOrders.length} đơn)</span>
+                <span className="text-amber-800 font-bold">Chờ giao hàng</span>
+              </>
+            ) : (
+              <>
+                <span>Trạng thái cọc</span>
+                <span className="text-emerald-700 font-bold">Đã giao thành công</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -549,24 +569,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 )}
 
-                {/* Lợi nhuận còn lại = Tổng bán ra - Tổng hóa đơn HTX */}
+                {/* Lợi nhuận = Doanh thu - Tổng hóa đơn HTX */}
                 {canViewProfit && (
                   <div className="p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200/60">
                     <div className="flex items-center justify-between text-emerald-800 text-[11px] font-bold uppercase">
-                      <span>Lợi Nhuận Còn Lại</span>
+                      <span>Lợi Nhuận</span>
                       <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
                     </div>
                     <div className={`text-lg font-black mt-1 ${totalNetProfit >= 0 ? 'text-emerald-950' : 'text-rose-700'}`}>
                       {formatCurrency(totalNetProfit)}
                     </div>
                     <p className="text-[10px] text-emerald-800/80 mt-1 leading-relaxed">
-                      = Tổng bán ({formatCurrency(expectedRevenue)}) − Vốn HTX ({formatCurrency(effectiveHtxCost)})
+                      = Doanh Thu ({formatCurrency(expectedRevenue)}) − Vốn HTX ({formatCurrency(effectiveHtxCost)})
                       {totalOtherCosts > 0 ? ` − CP khác (${formatCurrency(totalOtherCosts)})` : ''}
                     </p>
                   </div>
                 )}
 
-                {/* Tỷ suất biên lợi nhuận */}
+                {/* Tỷ suất lợi nhuận */}
                 {canViewProfit && (
                   <div className="p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/60">
                     <div className="flex items-center justify-between text-blue-800 text-[11px] font-bold uppercase">
@@ -577,7 +597,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {expectedRevenue > 0 ? `${((totalNetProfit / expectedRevenue) * 100).toFixed(1)}%` : '0.0%'}
                     </div>
                     <p className="text-[10px] text-blue-700/80 mt-1">
-                      Tính trực tiếp trên Tổng bán ra ({nonCancelledOrders.length} đơn)
+                      Tính trên Doanh Thu ({nonCancelledOrders.length} đơn)
                     </p>
                   </div>
                 )}

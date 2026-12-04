@@ -542,15 +542,15 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                         <span className="font-semibold text-amber-300">{formatCurrency(order.totalCostAmount)}</span>
                       </div>
                       <div className="flex justify-between text-emerald-400 font-bold pt-1 border-t border-teal-800">
-                        <span>= Lợi nhuận gộp:</span>
+                        <span>= Lợi nhuận (chưa trừ vận chuyển):</span>
                         <span>{formatCurrency(order.grossProfit)}</span>
                       </div>
                       <div className="flex justify-between text-base font-black text-amber-400 pt-1 border-t border-teal-800">
-                        <span>= LỢI NHUẬN RÒNG:</span>
+                        <span>= LỢI NHUẬN:</span>
                         <span>{formatCurrency(order.netProfit)}</span>
                       </div>
                       <div className="text-[10px] text-teal-300/80 italic pt-1">
-                        {isFullyDelivered ? '✓ Đơn đã giao: Đã ghi nhận lợi nhuận chính thức' : '⏳ Đơn chưa giao: Lợi nhuận dự kiến'}
+                        {isFullyDelivered ? '✓ Đơn đã giao thành công: Đã ghi nhận Lợi Nhuận' : '⏳ Đơn chưa giao: Lợi Nhuận ước tính'}
                       </div>
                     </div>
                   ) : (

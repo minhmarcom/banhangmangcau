@@ -291,7 +291,7 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
       {/* KHỐI CHỈ SỐ TÀI CHÍNH TỔNG QUAN (ĐỒNG BỘ 100% VỚI TỔNG QUAN & ĐƠN HÀNG) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200/80 shadow-2xs">
-          <span className="text-[11px] font-semibold text-gray-500 block">Tổng Doanh Thu Hàng</span>
+          <span className="text-[11px] font-semibold text-gray-500 block">Doanh Thu</span>
           <span className="text-sm sm:text-base font-black text-gray-900 block mt-0.5">{formatCurrency(totalRevenue)}</span>
           <span className="text-[10px] text-gray-400">{filteredOrders.length} đơn hàng</span>
         </div>
@@ -309,13 +309,13 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
         {isAdmin && (
           <div className="bg-white p-3 sm:p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-emerald-900 block">Lợi Nhuận Còn Lại</span>
+              <span className="text-[11px] font-semibold text-emerald-900 block">Lợi Nhuận</span>
               <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-bold">{averageMargin}%</span>
             </div>
             <span className={`text-sm sm:text-base font-black block mt-0.5 ${totalNetProfit >= 0 ? 'text-emerald-800' : 'text-rose-600'}`}>
               {formatCurrency(totalNetProfit)}
             </span>
-            <span className="text-[10px] text-emerald-700 font-medium">= Tổng bán − Hóa đơn HTX</span>
+            <span className="text-[10px] text-emerald-700 font-medium">= Doanh Thu − Hóa đơn HTX</span>
           </div>
         )}
 
@@ -419,26 +419,44 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
                   <th className="p-3">Mã đơn</th>
                   <th className="p-3">Khách hàng</th>
                   <th className="p-3">Tổng giá trị đơn</th>
-                  <th className="p-3 text-right">Tiền đặt cọc</th>
+                  <th className="p-3 text-right">Tiền cọc giữ hàng</th>
                   <th className="p-3 text-right">Tỷ lệ cọc</th>
-                  <th className="p-3 text-center">Trạng thái thanh toán</th>
+                  <th className="p-3 text-center">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredOrders.map(o => {
-                  const depositRatio = o.totalPayableByCustomer > 0 
-                    ? ((o.totalDeposit / o.totalPayableByCustomer) * 100).toFixed(0) + '%' 
+                  const isDeliveredOrClosed =
+                    o.status === 'delivered' ||
+                    o.status === 'fully_paid' ||
+                    o.status === 'cancelled' ||
+                    o.status === 'deleted' ||
+                    o.paymentStatus === 'refunded';
+                  const activeHeldDeposit = isDeliveredOrClosed ? 0 : (o.totalDeposit || 0);
+                  const depositRatio = o.totalPayableByCustomer > 0
+                    ? ((activeHeldDeposit / o.totalPayableByCustomer) * 100).toFixed(0) + '%'
                     : '0%';
                   return (
                     <tr key={o.id} className="hover:bg-gray-50">
                       <td className="p-3 font-mono font-bold text-emerald-900">{o.orderCode}</td>
                       <td className="p-3 font-semibold">{o.customer.name}</td>
                       <td className="p-3 text-gray-700">{formatCurrency(o.totalPayableByCustomer)}</td>
-                      <td className="p-3 text-right font-bold text-amber-800">{formatCurrency(o.totalDeposit)}</td>
+                      <td className="p-3 text-right">
+                        <span className={`font-bold ${activeHeldDeposit > 0 ? 'text-amber-800' : 'text-emerald-700'}`}>
+                          {formatCurrency(activeHeldDeposit)}
+                        </span>
+                        {isDeliveredOrClosed && (o.totalDeposit || 0) > 0 && (
+                          <span className="block text-[10px] text-emerald-600 font-medium">
+                            Đã giao thành công
+                          </span>
+                        )}
+                      </td>
                       <td className="p-3 text-right font-semibold text-gray-600">{depositRatio}</td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getPaymentStatusBadge(o.paymentStatus).color}`}>
-                          {getPaymentStatusBadge(o.paymentStatus).label}
+                          {o.status === 'delivered' || o.status === 'fully_paid'
+                            ? 'Đã giao thành công'
+                            : getPaymentStatusBadge(o.paymentStatus).label}
                         </span>
                       </td>
                     </tr>
@@ -489,10 +507,10 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
                   Sổ Hóa Đơn HTX Thạnh Tân ({filteredHtxInvoices.length} phiếu)
                 </div>
                 <div className="text-[11px] text-emerald-800">
-                  Tổng bán ra: <strong>{formatCurrency(totalRevenue)}</strong> − Tổng HĐ HTX: <strong>{formatCurrency(totalHtxInvoiceCost)}</strong>
+                  Doanh Thu: <strong>{formatCurrency(totalRevenue)}</strong> − Tổng HĐ HTX: <strong>{formatCurrency(totalHtxInvoiceCost)}</strong>
                   {totalOtherCosts > 0 ? ` − CP khác: ${formatCurrency(totalOtherCosts)}` : ''} ={' '}
                   <strong className={totalNetProfit >= 0 ? 'text-emerald-900' : 'text-rose-700'}>
-                    Lợi nhuận: {formatCurrency(totalNetProfit)}
+                    Lợi Nhuận: {formatCurrency(totalNetProfit)}
                   </strong>
                 </div>
               </div>
@@ -639,16 +657,16 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
             <div className="m-3 p-3.5 rounded-xl bg-emerald-950 text-white flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
-                  Chốt Lợi Nhuận Thực Tế Theo Kỳ
+                  Tổng Hợp Doanh Thu &amp; Lợi Nhuận
                 </div>
                 <div className="text-xs text-emerald-100 mt-0.5">
-                  Tổng bán ({formatCurrency(totalRevenue)}) − Tổng Hóa đơn HTX ({formatCurrency(totalHtxInvoiceCost)})
+                  Doanh Thu ({formatCurrency(totalRevenue)}) − Tổng Hóa đơn HTX ({formatCurrency(totalHtxInvoiceCost)})
                   {totalOtherCosts > 0 ? ` − CP ngoài (${formatCurrency(totalOtherCosts)})` : ''}
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-lg font-black text-emerald-300">{formatCurrency(totalNetProfit)}</div>
-                <div className="text-[10px] text-emerald-200/80">Biên lợi nhuận: {averageMargin}%</div>
+                <div className="text-[10px] text-emerald-200/80">Tỷ suất lợi nhuận: {averageMargin}%</div>
               </div>
             </div>
 
@@ -658,9 +676,9 @@ export const ReportsManager: React.FC<ReportsManagerProps> = ({
                   <tr>
                     <th className="p-3">Mã đơn</th>
                     <th className="p-3">Khách hàng</th>
-                    <th className="p-3 text-right">Doanh thu bán</th>
-                    <th className="p-3 text-right">Vốn ước tính đơn</th>
-                    <th className="p-3 text-right">Lãi gộp ước tính</th>
+                    <th className="p-3 text-right">Doanh Thu</th>
+                    <th className="p-3 text-right">Vốn HTX (ước tính)</th>
+                    <th className="p-3 text-right">Lợi Nhuận</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
