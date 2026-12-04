@@ -212,7 +212,9 @@ ${order.items.map((i, idx) => {
   const specText = i.packageSpec ? ` (${i.packageSpec})` : '';
   const qtyDetail = i.productType === 'gift_box'
     ? `${i.quantity} hộp x ${formatCurrency(i.unitPrice)}/hộp`
-    : `${i.quantity} thùng (${i.totalWeight || (i.quantity * (i.weightPerUnit || 15))}kg) x ${formatCurrency(i.unitPrice)}/kg`;
+    : i.productType === 'other'
+      ? `${i.quantity} x ${formatCurrency(i.unitPrice)}${i.totalWeight > 0 ? ` (${i.totalWeight}kg)` : ''}`
+      : `${i.quantity} thùng (${i.totalWeight || (i.quantity * (i.weightPerUnit || 15))}kg) x ${formatCurrency(i.unitPrice)}/kg`;
   return `${idx + 1}. ${i.productName}${specText}\n   SL: ${qtyDetail} = ${formatCurrency(i.totalPrice)}`;
 }).join('\n')}
 
@@ -503,6 +505,8 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                       <div style={{ fontSize: '10.5px', color: '#475569', fontWeight: '600', lineHeight: '1.3', marginTop: '1px' }}>
                         {item.productType === 'gift_box' ? (
                           <>SL: <strong style={{ color: '#064e3b' }}>{item.quantity} hộp</strong> × {formatCurrency(item.unitPrice)}/hộp</>
+                        ) : item.productType === 'other' ? (
+                          <>SL: <strong style={{ color: '#064e3b' }}>{item.quantity}</strong> × {formatCurrency(item.unitPrice)}{item.totalWeight > 0 ? ` (${item.totalWeight}kg)` : ''}</>
                         ) : (
                           <>SL: <strong style={{ color: '#064e3b' }}>{item.quantity} thùng</strong> ({item.totalWeight || (item.quantity * (item.weightPerUnit || 15))}kg) × {formatCurrency(item.unitPrice)}/kg</>
                         )}

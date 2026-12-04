@@ -282,7 +282,15 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const [autoExportExcel, setAutoExportExcel] = useState<boolean>(true);
 
   // Bộ lọc danh mục chọn nhanh sản phẩm
-  const [selectedQuickCategory, setSelectedQuickCategory] = useState<'all' | 'gift' | 'loai1' | 'loai2' | 'loai3'>('all');
+  const [selectedQuickCategory, setSelectedQuickCategory] = useState<'all' | 'gift' | 'loai1' | 'loai2' | 'loai3' | 'other'>('all');
+
+  // State cho mục Thu Khác / Bán Giá Tự Nhập (Không theo bảng giá, Vốn HTX mặc định 0đ)
+  const [customItemName, setCustomItemName] = useState<string>('Bán ngoài hệ thống / Thu khác');
+  const [customItemSpec, setCustomItemSpec] = useState<string>('Đơn tùy chỉnh');
+  const [customItemQty, setCustomItemQty] = useState<number>(1);
+  const [customItemPrice, setCustomItemPrice] = useState<string>('');
+  const [customItemCost, setCustomItemCost] = useState<string>('0');
+  const [customItemWeightKg, setCustomItemWeightKg] = useState<string>('0');
 
   // Danh sách khách hàng cũ để hỗ trợ tìm kiếm & tái tạo đơn nhanh
   const [storedCustomers, setStoredCustomers] = useState<Customer[]>([]);
@@ -376,6 +384,13 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setDiscountNote('');
     setDepositAmount(0);
     setPaymentMethod('bank_transfer');
+    setSelectedQuickCategory('all');
+    setCustomItemName('Bán ngoài hệ thống / Thu khác');
+    setCustomItemSpec('Đơn tùy chỉnh');
+    setCustomItemQty(1);
+    setCustomItemPrice('');
+    setCustomItemCost('0');
+    setCustomItemWeightKg('0');
     setCurrentStep(1);
   }, [initialCustomer, pricingTiers]);
 
@@ -511,13 +526,60 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     }
   };
 
+  // Thêm sản phẩm / khoản thu tùy chỉnh (không theo bảng giá, giá vốn HTX = 0đ hoặc tự nhập)
+  const handleAddCustomItem = (goToPaymentAfter = false) => {
+    const unitPriceNum = Math.max(0, Number(customItemPrice.replace(/[^\d]/g, '')) || 0);
+    if (unitPriceNum <= 0) {
+      alert('Vui lòng nhập giá bán thu của khách (> 0 đ)');
+      return;
+    }
+    const qty = Math.max(1, Number(customItemQty) || 1);
+    const totalCostNum = Math.max(0, Number(customItemCost.replace(/[^\d]/g, '')) || 0);
+    const totalKgNum = Math.max(0, Number(customItemWeightKg) || 0);
+
+    const customItem: OrderItem = {
+      id: 'item-custom-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      productName: customItemName.trim() || 'Bán ngoài hệ thống / Thu khác',
+      productType: 'other',
+      packageSpec: customItemSpec.trim() || 'Đơn tùy chỉnh',
+      quantity: qty,
+      weightPerUnit: totalKgNum > 0 ? Number((totalKgNum / qty).toFixed(2)) : 0,
+      totalWeight: totalKgNum,
+      unitPrice: unitPriceNum,
+      totalPrice: qty * unitPriceNum,
+      costPricePerUnit: qty > 0 ? Math.round(totalCostNum / qty) : 0,
+      totalCostPrice: totalCostNum,
+    };
+
+    const isFirstDefault = items.length === 1 && items[0].quantity === 1 && items[0].totalPrice === 1500000 && items[0].productType === 'loai_1';
+    if (isFirstDefault) {
+      setItems([customItem]);
+    } else {
+      setItems([...items, customItem]);
+    }
+
+    setCustomItemPrice('');
+    setCustomItemCost('0');
+    setCustomItemWeightKg('0');
+    if (goToPaymentAfter) {
+      setCurrentStep(3);
+    }
+  };
+
   const handleStepQuantity = (index: number, delta: number) => {
     const updated = [...items];
     const current = { ...updated[index] };
     const newQty = Math.max(1, (current.quantity || 1) + delta);
     current.quantity = newQty;
 
-    if (current.productType === 'gift_box') {
+    if (current.productType === 'other') {
+      const prevQty = Math.max(1, updated[index].quantity || 1);
+      const weightRatio = (current.totalWeight || 0) / prevQty;
+      current.totalWeight = Number((newQty * weightRatio).toFixed(2));
+      current.totalPrice = newQty * (current.unitPrice || 0);
+      const prevTotalCost = updated[index].totalCostPrice || 0;
+      current.totalCostPrice = Math.round((newQty / prevQty) * prevTotalCost);
+    } else if (current.productType === 'gift_box') {
       current.totalWeight = newQty;
       const matchedTier = pricingTiers?.find(t => 
         t.productType === 'gift_box' && (newQty >= 10 ? t.packageSpec.includes('10') : t.packageSpec.includes('5'))
@@ -955,6 +1017,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     { id: 'loai1', label: '2. Loại 1' },
                     { id: 'loai2', label: '3. Loại 2' },
                     { id: 'loai3', label: '4. Loại 3' },
+                    { id: 'other', label: '5. Thu Khác (Tự nhập)' },
                   ].map(cat => (
                     <button
                       key={cat.id}
@@ -963,7 +1026,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
                         selectedQuickCategory === cat.id
                           ? 'bg-amber-400 text-gray-950 shadow-xs'
-                          : 'bg-white/10 text-white hover:bg-white/20'
+                          : cat.id === 'other'
+                            ? 'bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 border border-amber-400/40'
+                            : 'bg-white/10 text-white hover:bg-white/20'
                       }`}
                     >
                       {cat.label}
@@ -971,42 +1036,138 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   ))}
                 </div>
 
-                {/* Grid 11 presets */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1">
-                  {filteredPresets.map(preset => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => handleQuickSelect(preset)}
-                      className="p-2 sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all active:scale-95 group flex flex-col justify-between shadow-xs"
-                    >
+                {/* Form Thu Khác / Bán Giá Tự Nhập (Không vốn HTX = 0đ) */}
+                {selectedQuickCategory === 'other' ? (
+                  <div className="bg-white/10 border border-amber-400/40 rounded-xl p-3 space-y-2.5 text-xs">
+                    <div className="text-[11px] text-amber-200 font-semibold">
+                      💡 Dùng cho đơn bán ngoài bảng giá / thu khác / không nhập qua HTX (Vốn mặc định 0 đ → hưởng trọn 100% doanh thu &amp; lợi nhuận).
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300">
-                            {preset.categoryLabel}
-                          </span>
-                          <span className="text-[9px] text-amber-300 font-bold bg-black/20 px-1.5 py-0.2 rounded">
-                            +{preset.qty} {preset.type === 'gift_box' ? 'hộp' : 'thùng'}
-                          </span>
-                        </div>
-                        <div className="font-bold text-xs text-white truncate mt-1">
-                          {preset.spec}
-                        </div>
-                        <div className="text-xs font-black text-amber-300 mt-1">
-                          {preset.packageTotalNote}
-                        </div>
-                        <div className="text-[10px] text-emerald-200/90 font-medium">
-                          ({preset.priceNote})
-                        </div>
+                        <label className="block text-[10px] text-emerald-200 font-bold mb-1">Tên món / Nội dung thu *</label>
+                        <input
+                          type="text"
+                          value={customItemName}
+                          onChange={(e) => setCustomItemName(e.target.value)}
+                          placeholder="VD: Bán ngoài hệ thống / Thu khác"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-gray-900 font-semibold text-xs"
+                        />
                       </div>
+                      <div>
+                        <label className="block text-[10px] text-emerald-200 font-bold mb-1">Quy cách / Đơn vị</label>
+                        <input
+                          type="text"
+                          value={customItemSpec}
+                          onChange={(e) => setCustomItemSpec(e.target.value)}
+                          placeholder="VD: Đơn tùy chỉnh, Gói, Phần..."
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-gray-900 font-medium text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-amber-300 font-bold mb-1">Giá bán thu của khách (VNĐ) *</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={customItemPrice}
+                          onChange={(e) => setCustomItemPrice(e.target.value.replace(/[^\d]/g, ''))}
+                          placeholder="VD: 400000"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-emerald-950 font-black text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-emerald-200 font-bold mb-1">Giá vốn HTX (để 0 nếu hưởng trọn)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={customItemCost}
+                          onChange={(e) => setCustomItemCost(e.target.value.replace(/[^\d]/g, ''))}
+                          placeholder="0"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-gray-900 font-bold text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-emerald-200 font-bold mb-1">Số lượng</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={customItemQty}
+                          onChange={(e) => setCustomItemQty(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-gray-900 font-bold text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-emerald-200 font-bold mb-1">Số Kg (nếu có, không bắt buộc)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          value={customItemWeightKg}
+                          onChange={(e) => setCustomItemWeightKg(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white text-gray-900 font-bold text-xs"
+                        />
+                      </div>
+                    </div>
 
-                      <div className="mt-2 pt-1 border-t border-white/10 text-[9px] text-emerald-100 flex items-center justify-between">
-                        <span className="truncate">{preset.shipPolicy}</span>
-                        <span className="text-amber-400 font-black ml-1">+Thêm</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="text-[11px] text-amber-200 font-bold">
+                        Thành tiền: {formatCurrency((Number(customItemPrice.replace(/[^\d]/g, '')) || 0) * Math.max(1, customItemQty))} • Vốn HTX: {formatCurrency(Number(customItemCost.replace(/[^\d]/g, '')) || 0)}
                       </div>
-                    </button>
-                  ))}
-                </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleAddCustomItem(false)}
+                          className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white font-bold text-xs transition-colors"
+                        >
+                          + Thêm vào đơn
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAddCustomItem(true)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-gray-950 font-black text-xs transition-colors shadow-xs"
+                        >
+                          ✓ Thêm &amp; Sang Thanh Toán
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Grid 11 presets */
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1">
+                    {filteredPresets.map(preset => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleQuickSelect(preset)}
+                        className="p-2 sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all active:scale-95 group flex flex-col justify-between shadow-xs"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300">
+                              {preset.categoryLabel}
+                            </span>
+                            <span className="text-[9px] text-amber-300 font-bold bg-black/20 px-1.5 py-0.2 rounded">
+                              +{preset.qty} {preset.type === 'gift_box' ? 'hộp' : 'thùng'}
+                            </span>
+                          </div>
+                          <div className="font-bold text-xs text-white truncate mt-1">
+                            {preset.spec}
+                          </div>
+                          <div className="text-xs font-black text-amber-300 mt-1">
+                            {preset.packageTotalNote}
+                          </div>
+                          <div className="text-[10px] text-emerald-200/90 font-medium">
+                            ({preset.priceNote})
+                          </div>
+                        </div>
+
+                        <div className="mt-2 pt-1 border-t border-white/10 text-[9px] text-emerald-100 flex items-center justify-between">
+                          <span className="truncate">{preset.shipPolicy}</span>
+                          <span className="text-amber-400 font-black ml-1">+Thêm</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Danh sách sản phẩm trong giỏ */}
@@ -1031,20 +1192,38 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-xs text-gray-900 flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-900 text-[10px] font-black uppercase">
-                          {item.productType === 'gift_box' ? 'Hộp Quà' : `Loại ${item.productType.slice(-1)}`}
+                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-black uppercase ${
+                          item.productType === 'other'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}>
+                          {item.productType === 'gift_box'
+                            ? 'Hộp Quà'
+                            : item.productType === 'other'
+                              ? 'Thu Khác'
+                              : `Loại ${item.productType.slice(-1)}`}
                         </span>
                         <span>{item.productName}</span>
                       </div>
                       <div className="text-[11px] text-gray-600 mt-1">
                         Quy cách: <strong>{item.packageSpec}</strong> • {item.productType === 'gift_box' ? (
                           <span>{item.quantity} hộp × {formatCurrency(item.unitPrice)}/hộp</span>
+                        ) : item.productType === 'other' ? (
+                          <span>
+                            {item.quantity} × {formatCurrency(item.unitPrice)}
+                            {item.totalWeight > 0 ? ` (${item.totalWeight}kg)` : ''}
+                          </span>
                         ) : (
                           <span>{item.quantity} thùng ({item.totalWeight}kg) × {formatCurrency(item.unitPrice)}/kg</span>
                         )}
                       </div>
                       <div className="text-xs font-black text-emerald-950 mt-1 flex items-center gap-2">
                         <span>Thành tiền: {formatCurrency(item.totalPrice)}</span>
+                        {item.productType === 'other' && (
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                            Vốn HTX: {formatCurrency(item.totalCostPrice || 0)}
+                          </span>
+                        )}
                       </div>
                     </div>
 
