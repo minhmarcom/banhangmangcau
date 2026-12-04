@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Order, 
   PricingTier, 
@@ -90,6 +90,9 @@ export default function Home() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [htxInvoices, setHtxInvoices] = useState<HTXInvoice[]>([]);
   const [reportSubTab, setReportSubTab] = useState<ReportType>('orders');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const isSyncingRef = useRef<boolean>(false);
 
   // Modals state
   const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false);
@@ -123,11 +126,64 @@ export default function Home() {
     '/': 'dashboard',
   };
 
+  // Đồng bộ toàn bộ dữ liệu mới nhất từ Supabase (Đơn hàng, Khách hàng, Hóa đơn HTX, Cài đặt, Bảng giá)
+  const refreshAllLiveData = useCallback(async (showSpinner = false) => {
+    if (isSyncingRef.current) return;
+    isSyncingRef.current = true;
+    if (showSpinner) setIsRefreshing(true);
+
+    try {
+      const [syncedOrders, syncedSettings, syncedTiers, syncedInvoices] = await Promise.all([
+        syncOrdersFromServer(),
+        syncSettingsFromServer(),
+        syncPricingTiersFromServer(),
+        syncHtxInvoicesFromServer(),
+      ]);
+
+      setOrders(syncedOrders);
+      const liveCustomers = extractCustomersFromOrders(syncedOrders);
+      setCustomers(liveCustomers);
+      setSettings(syncedSettings);
+      setPricingTiers(syncedTiers);
+      setHtxInvoices(syncedInvoices);
+      setLastSyncedAt(new Date().toISOString());
+
+      // Bổ sung ghi chú khách hàng từ DB mà không ghi đè số liệu live từ đơn hàng
+      syncCustomersFromServer(syncedOrders)
+        .then((mergedCustomers) => setCustomers(mergedCustomers))
+        .catch(() => {});
+
+      if (typeof window !== 'undefined') {
+        const searchParams = new URLSearchParams(window.location.search);
+        const orderCode = searchParams.get('ma') || searchParams.get('code');
+        const orderId = searchParams.get('id');
+        if (orderCode || orderId) {
+          const cleanCode = (orderCode || '').toLowerCase().replace('#', '').trim();
+          const found = syncedOrders.find(
+            (o) => (cleanCode && o.orderCode.toLowerCase() === cleanCode) || (orderId && o.id === orderId)
+          );
+          if (found) {
+            setSelectedOrderForDetail(found);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Lỗi đồng bộ real-time:', err);
+    } finally {
+      isSyncingRef.current = false;
+      setIsRefreshing(false);
+    }
+  }, []);
+
   const handleTabChange = (newTab: string) => {
     setCurrentTab(newTab);
     if (typeof window !== 'undefined') {
       const newPath = tabToPath[newTab] || '/';
       window.history.pushState({ tab: newTab }, '', newPath);
+    }
+    // Luôn lấy số liệu mới nhất khi chuyển sang Tổng quan, Đơn hàng, Khách hàng hoặc Báo cáo
+    if (['dashboard', 'orders', 'customers', 'reports'].includes(newTab)) {
+      refreshAllLiveData(false);
     }
   };
 
@@ -205,41 +261,25 @@ export default function Home() {
     }
 
     // Đồng bộ tức thời với máy chủ đám mây để Mobile và PC luôn khớp chính xác dữ liệu
-    syncOrdersFromServer().then((syncedOrders) => {
-      setOrders(syncedOrders);
-      setCustomers(extractCustomersFromOrders(syncedOrders));
+    refreshAllLiveData(false);
 
-      if (typeof window !== 'undefined') {
-        const searchParams = new URLSearchParams(window.location.search);
-        const orderCode = searchParams.get('ma') || searchParams.get('code');
-        const orderId = searchParams.get('id');
-        if (orderCode || orderId) {
-          const cleanCode = (orderCode || '').toLowerCase().replace('#', '').trim();
-          const found = syncedOrders.find(
-            (o) => (cleanCode && o.orderCode.toLowerCase() === cleanCode) || (orderId && o.id === orderId)
-          );
-          if (found) {
-            setSelectedOrderForDetail(found);
-          }
-        }
+    // Tự động làm mới khi quay lại tab trình duyệt / mở lại app trên điện thoại
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        refreshAllLiveData(false);
       }
-    });
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisibilityOrFocus);
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    }
 
-    syncSettingsFromServer().then((syncedSettings) => {
-      setSettings(syncedSettings);
-    });
-
-    syncPricingTiersFromServer().then((syncedTiers) => {
-      setPricingTiers(syncedTiers);
-    });
-
-    syncCustomersFromServer().then((syncedCustomers) => {
-      setCustomers(syncedCustomers);
-    });
-
-    syncHtxInvoicesFromServer().then((syncedInvoices) => {
-      setHtxInvoices(syncedInvoices);
-    });
+    // Đồng bộ định kỳ nhẹ mỗi 30 giây khi đang mở màn hình
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshAllLiveData(false);
+      }
+    }, 30000);
 
     // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime toàn hệ thống)
     let channel: any = null;
@@ -254,6 +294,27 @@ export default function Home() {
               syncOrdersFromServer().then((synced) => {
                 setOrders(synced);
                 setCustomers(extractCustomersFromOrders(synced));
+                setLastSyncedAt(new Date().toISOString());
+              }).catch(() => {});
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'payment_transactions' },
+            () => {
+              syncOrdersFromServer().then((synced) => {
+                setOrders(synced);
+                setCustomers(extractCustomersFromOrders(synced));
+                setLastSyncedAt(new Date().toISOString());
+              }).catch(() => {});
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'customers' },
+            () => {
+              syncOrdersFromServer().then((synced) => {
+                syncCustomersFromServer(synced).then((c) => setCustomers(c)).catch(() => {});
               }).catch(() => {});
             }
           )
@@ -266,6 +327,7 @@ export default function Home() {
               }).catch(() => {});
               syncHtxInvoicesFromServer().then((syncedInvoices) => {
                 setHtxInvoices(syncedInvoices);
+                setLastSyncedAt(new Date().toISOString());
               }).catch(() => {});
             }
           )
@@ -309,13 +371,18 @@ export default function Home() {
     }
 
     return () => {
+      clearInterval(pollInterval);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisibilityOrFocus);
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      }
       if (channel && supabase) {
         try {
           supabase.removeChannel(channel);
         } catch {}
       }
     };
-  }, []);
+  }, [refreshAllLiveData]);
 
   const handleLoginSuccess = (session: {
     username: string;
@@ -327,6 +394,8 @@ export default function Home() {
     setIsAuthenticated(true);
     logActivity('login', 'system', `Đăng nhập thành công với tài khoản: ${session.displayName} (${session.username})`);
     setActivityLogs(getStoredActivityLogs());
+    // Mỗi khi đăng nhập lại, kéo ngay dữ liệu mới nhất từ server
+    refreshAllLiveData(true);
   };
 
   const handleLogout = () => {
@@ -721,8 +790,10 @@ export default function Home() {
       setOrders(prev => {
         const nextList = prev.map(o => (o.id === order.id ? updatedOrder : o));
         saveOrdersLocalOnly(nextList);
+        setCustomers(extractCustomersFromOrders(nextList));
         return nextList;
       });
+      setLastSyncedAt(new Date().toISOString());
     }
   };
 
@@ -784,6 +855,9 @@ export default function Home() {
           <DashboardView
             orders={orders || []}
             htxInvoices={htxInvoices || []}
+            lastSyncedAt={lastSyncedAt}
+            isRefreshing={isRefreshing}
+            onRefresh={() => refreshAllLiveData(true)}
             onOpenCreateOrder={() => {
               setEditingOrder(null);
               setInitialCustomerForOrder(null);
@@ -811,6 +885,9 @@ export default function Home() {
         {currentTab === 'orders' && (
           <OrdersManager
             orders={orders || []}
+            lastSyncedAt={lastSyncedAt}
+            isRefreshing={isRefreshing}
+            onRefresh={() => refreshAllLiveData(true)}
             onSelectOrder={(order) => handleSelectOrderForDetail(order)}
             onEditOrder={(order) => {
               setEditingOrder(order);
@@ -841,6 +918,9 @@ export default function Home() {
         {currentTab === 'customers' && (
           <CustomersManager
             customers={customers || []}
+            lastSyncedAt={lastSyncedAt}
+            isRefreshing={isRefreshing}
+            onRefresh={() => refreshAllLiveData(true)}
             onSelectCustomerForOrder={(customer) => {
               setEditingOrder(null);
               setInitialCustomerForOrder(customer);
@@ -919,7 +999,13 @@ export default function Home() {
         onOpenHTXSlipOcr={(o) => setSelectedOrderForHTX(o)}
         onOrderUpdated={(updatedOrder) => {
           setSelectedOrderForDetail(updatedOrder);
-          setOrders(prev => prev.map(o => o.id === updatedOrder.id ? updatedOrder : o));
+          setOrders(prev => {
+            const nextList = prev.map(o => o.id === updatedOrder.id ? updatedOrder : o);
+            saveOrdersLocalOnly(nextList);
+            setCustomers(extractCustomersFromOrders(nextList));
+            return nextList;
+          });
+          setLastSyncedAt(new Date().toISOString());
         }}
         settings={settings}
         isAdmin={canViewCost}

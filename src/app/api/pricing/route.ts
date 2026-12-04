@@ -3,6 +3,9 @@ import { supabase } from '@/lib/supabase';
 import { DEFAULT_PRICING_TIERS } from '@/lib/constants';
 import { PricingTier } from '@/types';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 function dbToTier(row: any): PricingTier {
   return {
     id: row.id,

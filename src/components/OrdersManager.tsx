@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Order, OrderStatus, PaymentStatus, UserRole } from '@/types';
-import { formatCurrency, formatDate, getOrderStatusBadge, getPaymentStatusBadge } from '@/lib/utils';
+import { formatCurrency, formatDate, getOrderStatusBadge, getPaymentStatusBadge, toVietnamDateKey } from '@/lib/utils';
 import { SecurityPasswordModal } from '@/components/SecurityPasswordModal';
 import { exportShippingManifestExcel } from '@/lib/excel';
 import { 
@@ -29,11 +29,15 @@ import {
   Coins,
   X,
   CreditCard,
-  Check
+  Check,
+  RefreshCw
 } from 'lucide-react';
 
 interface OrdersManagerProps {
   orders: Order[];
+  lastSyncedAt?: string;
+  isRefreshing?: boolean;
+  onRefresh?: () => void;
   onSelectOrder: (order: Order) => void;
   onEditOrder: (order: Order) => void;
   onDeleteOrder: (orderId: string) => void;
@@ -55,6 +59,9 @@ const PAGE_SIZE = 15;
 
 export const OrdersManager: React.FC<OrdersManagerProps> = ({
   orders,
+  lastSyncedAt,
+  isRefreshing = false,
+  onRefresh,
   onSelectOrder,
   onEditOrder,
   onDeleteOrder,
@@ -72,16 +79,19 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
   canViewProfit = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [quickFilter, setQuickFilter] = useState<'all' | 'awaiting_deposit' | 'to_deliver' | 'delivered' | 'debt'>('all');
+  const [quickFilter, setQuickFilter] = useState<'all' | 'today' | 'awaiting_deposit' | 'to_deliver' | 'delivered' | 'debt'>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
 
-  // Đếm nhanh số lượng đơn theo quy trình 3 bước tinh gọn
+  const todayKey = toVietnamDateKey(new Date());
+
+  // Đếm nhanh số lượng đơn theo quy trình 3 bước tinh gọn + đơn hôm nay
   const counts = useMemo(() => {
     const validOrders = orders.filter(o => o.status !== 'deleted');
     return {
       all: validOrders.length,
+      today: validOrders.filter(o => toVietnamDateKey(o.createdAt) === todayKey).length,
       awaiting_deposit: validOrders.filter(o =>
         o.status === 'awaiting_deposit' || o.status === 'pending' || o.status === 'pending_confirmation'
       ).length,
@@ -91,7 +101,7 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
       delivered: validOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid').length,
       debt: validOrders.filter(o => o.remainingBalance > 0 && o.status !== 'cancelled').length,
     };
-  }, [orders]);
+  }, [orders, todayKey]);
 
   // Modal Bảo mật mật khẩu
   const [securityModal, setSecurityModal] = useState<{
@@ -116,37 +126,42 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
     }
   };
 
-  // Lọc tìm kiếm theo Tên khách, Số điện thoại và Mã đơn
+  // Lọc tìm kiếm theo Tên khách, Số điện thoại, Mã đơn và sắp xếp MỚI NHẤT lên đầu
   const filteredOrders = useMemo(() => {
-    return (orders || []).filter((order) => {
-      if (!order || order.status === 'deleted') return false;
-      const term = (searchTerm || '').toLowerCase().trim();
-      const matchSearch =
-        !term ||
-        (order.orderCode || '').toLowerCase().includes(term) ||
-        (order.customer?.name || '').toLowerCase().includes(term) ||
-        (order.customer?.phone || '').includes(term);
+    return (orders || [])
+      .filter((order) => {
+        if (!order || order.status === 'deleted') return false;
+        const term = (searchTerm || '').toLowerCase().trim();
+        const matchSearch =
+          !term ||
+          (order.orderCode || '').toLowerCase().includes(term) ||
+          (order.customer?.name || '').toLowerCase().includes(term) ||
+          (order.customer?.phone || '').includes(term);
 
-      if (!matchSearch) return false;
+        if (!matchSearch) return false;
 
-      // Lọc nhanh theo quy trình 3 bước tinh gọn
-      if (quickFilter === 'awaiting_deposit') {
-        return ['awaiting_deposit', 'pending', 'pending_confirmation'].includes(order.status);
-      }
-      if (quickFilter === 'to_deliver') {
-        return ['deposited', 'confirmed', 'preparing', 'packing', 'awaiting_shipment', 'processing', 'shipping'].includes(order.status);
-      }
-      if (quickFilter === 'delivered') return order.status === 'delivered' || order.status === 'fully_paid';
-      if (quickFilter === 'debt') return order.remainingBalance > 0 && order.status !== 'cancelled';
+        // Lọc nhanh theo hôm nay & quy trình 3 bước tinh gọn
+        if (quickFilter === 'today') {
+          return toVietnamDateKey(order.createdAt) === todayKey;
+        }
+        if (quickFilter === 'awaiting_deposit') {
+          return ['awaiting_deposit', 'pending', 'pending_confirmation'].includes(order.status);
+        }
+        if (quickFilter === 'to_deliver') {
+          return ['deposited', 'confirmed', 'preparing', 'packing', 'awaiting_shipment', 'processing', 'shipping'].includes(order.status);
+        }
+        if (quickFilter === 'delivered') return order.status === 'delivered' || order.status === 'fully_paid';
+        if (quickFilter === 'debt') return order.remainingBalance > 0 && order.status !== 'cancelled';
 
-      // Lọc theo dropdown chi tiết nếu có
-      if (selectedStatus !== 'all' && order.status !== selectedStatus) {
-        return false;
-      }
+        // Lọc theo dropdown chi tiết nếu có
+        if (selectedStatus !== 'all' && order.status !== selectedStatus) {
+          return false;
+        }
 
-      return true;
-    });
-  }, [orders, searchTerm, quickFilter, selectedStatus]);
+        return true;
+      })
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [orders, searchTerm, quickFilter, selectedStatus, todayKey]);
 
   // Phân trang
   const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE) || 1;
@@ -170,6 +185,31 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
       {/* 1. THANH TÌM KIẾM & BỘ LỌC CHUẨN APP MOBILE NATIVE         */}
       {/* ========================================================= */}
       <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3.5">
+        {/* Thanh trạng thái Real-time */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-bold text-emerald-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Real-time • Mới nhất lên đầu
+            </span>
+            {lastSyncedAt && (
+              <span className="text-slate-400">
+                Cập nhật {new Date(lastSyncedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </span>
+            )}
+          </div>
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          )}
+        </div>
         
         {/* Hàng 1: Search box & Nút Tạo Đơn */}
         <div className="flex items-center gap-2.5">
@@ -205,9 +245,10 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
           </button>
         </div>
 
-        {/* Hàng 2: Bộ lọc quy trình 3 bước tinh gọn */}
+        {/* Hàng 2: Bộ lọc Hôm nay + quy trình 3 bước tinh gọn */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
+            { id: 'today', label: `Hôm nay (${counts.today})` },
             { id: 'all', label: `Tất cả (${counts.all})` },
             { id: 'awaiting_deposit', label: `1. Chờ cọc (${counts.awaiting_deposit})` },
             { id: 'to_deliver', label: `2. Đã cọc • Chờ giao (${counts.to_deliver})` },
@@ -281,9 +322,14 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
                     <div>
                       <h3
                         onClick={() => onSelectOrder(order)}
-                        className="font-black text-sm text-slate-900 cursor-pointer hover:text-emerald-800 transition-colors"
+                        className="font-black text-sm text-slate-900 cursor-pointer hover:text-emerald-800 transition-colors flex items-center gap-1.5"
                       >
-                        {order.customer?.name || 'Khách lẻ'}
+                        <span>{order.customer?.name || 'Khách lẻ'}</span>
+                        {toVietnamDateKey(order.createdAt) === todayKey && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black uppercase">
+                            Hôm nay
+                          </span>
+                        )}
                       </h3>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">

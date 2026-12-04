@@ -4,6 +4,9 @@ import { Order, OrderStatus, PaymentStatus } from '@/types';
 import fs from 'fs';
 import path from 'path';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 const CACHE_FILE = path.join('/tmp', 'tayna_orders_sync.json');
 
 function mapStatusToFulfillment(status: string): string {
@@ -172,7 +175,10 @@ export async function GET() {
         }
 
         const mapped = ordersData.map((row) => dbToOrder(row, txMap[row.id] || []));
-        return NextResponse.json({ success: true, orders: mapped, source: 'supabase' });
+        return NextResponse.json(
+          { success: true, orders: mapped, source: 'supabase' },
+          { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+        );
       }
     }
 

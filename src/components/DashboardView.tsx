@@ -28,12 +28,16 @@ import {
   Package,
   Layers,
   Percent,
-  Receipt
+  Receipt,
+  RefreshCw
 } from 'lucide-react';
 
 interface DashboardViewProps {
   orders: Order[];
   htxInvoices?: HTXInvoice[];
+  lastSyncedAt?: string;
+  isRefreshing?: boolean;
+  onRefresh?: () => void;
   onOpenCreateOrder: () => void;
   onOpenAddHtxInvoice?: () => void;
   onOpenHtxLedger?: () => void;
@@ -85,6 +89,9 @@ function matchesDatePeriod(
 export const DashboardView: React.FC<DashboardViewProps> = ({
   orders,
   htxInvoices = [],
+  lastSyncedAt,
+  isRefreshing = false,
+  onRefresh,
   onOpenCreateOrder,
   onOpenAddHtxInvoice,
   onOpenHtxLedger,
@@ -167,9 +174,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const deliveredOrders = filteredOrders.filter(o => o.status === 'delivered' || o.status === 'fully_paid');
   const officialRevenue = deliveredOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
 
-  // Tổng bán ra (tất cả đơn không hủy trong kỳ - đã trừ giảm giá)
-  const nonCancelledOrders = filteredOrders.filter(o => o.status !== 'cancelled');
+  // Tổng bán ra (tất cả đơn không hủy trong kỳ - đã trừ giảm giá), sắp xếp mới nhất lên đầu
+  const nonCancelledOrders = useMemo(
+    () =>
+      filteredOrders
+        .filter(o => o.status !== 'cancelled')
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()),
+    [filteredOrders]
+  );
   const expectedRevenue = nonCancelledOrders.reduce((sum, o) => sum + (o.totalPayableByCustomer || 0), 0);
+
+  // Thống kê riêng đơn phát sinh TRONG NGÀY HÔM NAY (giờ Việt Nam)
+  const todayOrders = useMemo(
+    () =>
+      orders.filter(
+        o =>
+          o.status !== 'deleted' &&
+          o.status !== 'cancelled' &&
+          toVietnamDateKey(o.createdAt) === todayStr
+      ),
+    [orders, todayStr]
+  );
+  const todayRevenue = todayOrders.reduce((s, o) => s + (o.totalPayableByCustomer || 0), 0);
 
   // 2. Thực thu (Tổng tiền thực nhận từ thanh toán/tiền mặt/chuyển khoản)
   const totalActualReceived = filteredOrders.reduce((sum, o) => sum + (o.totalPaid || 0), 0);
@@ -248,29 +274,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* 1. APP HEADER THIẾT KẾ NATIVE VỚI BỘ CHỌN KỲ CHUẨN IOS     */}
       {/* ========================================================= */}
       <div className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-3.5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-              Tổng Quan Vận Hành
-            </h1>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Hôm nay: <span className="font-semibold text-slate-700">{formatDate(new Date().toISOString())}</span> • <span className="text-emerald-700 font-bold">{orders.length} đơn</span>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                Tổng Quan Vận Hành
+              </h1>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Real-time
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 font-medium mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span>Hôm nay ({formatDate(todayStr)}):</span>
+              <button
+                type="button"
+                onClick={() => setFilterPeriod('today')}
+                className="font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200 transition-colors"
+                title="Chạm để xem riêng đơn hàng hôm nay"
+              >
+                {todayOrders.length} đơn ({formatCurrency(todayRevenue)})
+              </button>
+              {lastSyncedAt && (
+                <span className="text-[11px] text-slate-400">
+                  • Cập nhật {new Date(lastSyncedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </span>
+              )}
             </p>
           </div>
 
-          <button
-            onClick={onOpenCreateOrder}
-            className="py-2 px-3.5 bg-emerald-800 hover:bg-emerald-900 active:scale-95 text-white rounded-2xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Tạo Đơn</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={isRefreshing}
+                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs font-bold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
+                title="Làm mới số liệu mới nhất ngay"
+              >
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
+                <span className="hidden sm:inline">Làm mới</span>
+              </button>
+            )}
+            <button
+              onClick={onOpenCreateOrder}
+              className="py-2 px-3.5 bg-emerald-800 hover:bg-emerald-900 active:scale-95 text-white rounded-2xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-900/15 transition-all"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Tạo Đơn</span>
+            </button>
+          </div>
         </div>
 
         {/* Thanh cuộn kỳ thời gian dạng Segmented Pill của Mobile App */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
           {[
-            { id: 'today', label: 'Hôm nay' },
+            { id: 'today', label: `Hôm nay (${todayOrders.length})` },
             { id: 'yesterday', label: 'Hôm qua' },
             { id: 'this_week', label: 'Tuần này' },
             { id: 'this_month', label: 'Tháng này' },
@@ -723,7 +782,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     >
                       <td className="p-2.5 sm:p-3 text-center font-semibold text-slate-500">{idx + 1}</td>
                       <td className="p-2.5 sm:p-3 font-mono font-bold text-emerald-900 whitespace-nowrap">
-                        {order.orderCode}
+                        <div className="flex items-center gap-1.5">
+                          <span>{order.orderCode}</span>
+                          {toVietnamDateKey(order.createdAt) === todayStr && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black uppercase">
+                              Hôm nay
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="p-2.5 sm:p-3 text-slate-600 whitespace-nowrap">
                         {formatDate(order.createdAt)}

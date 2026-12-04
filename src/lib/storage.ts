@@ -232,14 +232,15 @@ export async function syncOrdersFromServer(): Promise<Order[]> {
   const deletedCodes = getDeletedOrderCodes();
 
   try {
-    const res = await fetch('/api/orders');
+    const res = await fetch('/api/orders', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) {
-        // Lọc bỏ triệt để các đơn hàng đã bị xóa
+        // Lọc bỏ triệt để các đơn hàng đã bị xóa và sắp xếp mới nhất lên đầu
         const serverOrders = data.orders
           .map(recalculateOrder)
-          .filter((o: Order) => !deletedCodes.has(o.orderCode));
+          .filter((o: Order) => !deletedCodes.has(o.orderCode))
+          .sort((a: Order, b: Order) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
         // Khi Supabase trả về thành công: Supabase là nguồn sự thật duy nhất (Source of Truth)
         if (data.source === 'supabase') {
@@ -302,7 +303,7 @@ export async function syncPricingTiersFromServer(): Promise<PricingTier[]> {
   if (typeof window === 'undefined') return DEFAULT_PRICING_TIERS;
   const local = getStoredPricingTiers();
   try {
-    const res = await fetch('/api/pricing');
+    const res = await fetch('/api/pricing', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.pricingTiers) && data.pricingTiers.length > 0) {
@@ -363,7 +364,7 @@ export async function syncSettingsFromServer(): Promise<SystemSettings> {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   const local = getStoredSettings();
   try {
-    const res = await fetch('/api/settings');
+    const res = await fetch('/api/settings', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data.success && data.settings) {
@@ -467,11 +468,14 @@ export function extractCustomersFromOrders(orders: Order[]): Customer[] {
   const customerMap = new Map<string, Customer>();
 
   (orders || []).forEach(order => {
-    if (!order) return;
-    const phone = (order.customer?.phone || '').trim();
-    if (!phone) return;
+    if (!order || order.status === 'deleted' || order.status === 'cancelled') return;
+    const rawName = (order.customer?.name || 'Khách lẻ').trim();
+    const rawPhone = (order.customer?.phone || '').trim();
+    const phoneDigits = rawPhone.replace(/\D/g, '');
+    const hasRealPhone = rawPhone !== '0' && phoneDigits.length >= 6;
+    const key = hasRealPhone ? `phone:${phoneDigits}` : `name:${rawName.toLowerCase()}`;
 
-    const existing = customerMap.get(phone);
+    const existing = customerMap.get(key);
     const orderTotal = order.totalPayableByCustomer || 0;
     const orderDebt = order.remainingBalance || 0;
 
@@ -479,7 +483,9 @@ export function extractCustomersFromOrders(orders: Order[]): Customer[] {
       existing.totalOrders += 1;
       existing.totalSpent += orderTotal;
       existing.debtAmount = (existing.debtAmount || 0) + orderDebt;
-      if (!existing.address && order.customer?.address) existing.address = order.customer.address;
+      if ((!existing.address || existing.address === '0') && order.customer?.address) {
+        existing.address = order.customer.address;
+      }
       let orderTime = 0;
       try {
         orderTime = new Date(order.createdAt || 0).getTime();
@@ -492,10 +498,10 @@ export function extractCustomersFromOrders(orders: Order[]): Customer[] {
         existing.lastOrderDate = order.createdAt;
       }
     } else {
-      customerMap.set(phone, {
-        id: 'cust-' + phone.replace(/\D/g, ''),
-        name: order.customer?.name || 'Khách lẻ',
-        phone,
+      customerMap.set(key, {
+        id: hasRealPhone ? `cust-${phoneDigits}` : `cust-${rawName.toLowerCase().replace(/\s+/g, '-')}`,
+        name: rawName,
+        phone: rawPhone,
         address: order.customer?.address || '',
         totalOrders: 1,
         totalSpent: orderTotal,
@@ -505,7 +511,13 @@ export function extractCustomersFromOrders(orders: Order[]): Customer[] {
     }
   });
 
-  return Array.from(customerMap.values()).sort((a, b) => b.totalSpent - a.totalSpent);
+  // Sắp xếp khách mới giao dịch gần nhất lên đầu
+  return Array.from(customerMap.values()).sort((a, b) => {
+    const tb = new Date(b.lastOrderDate || 0).getTime() || 0;
+    const ta = new Date(a.lastOrderDate || 0).getTime() || 0;
+    if (tb !== ta) return tb - ta;
+    return (b.totalSpent || 0) - (a.totalSpent || 0);
+  });
 }
 
 export function getStoredCustomers(orders?: Order[]): Customer[] {
@@ -529,23 +541,53 @@ export function saveCustomers(customers: Customer[]): void {
   localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
 }
 
-// Đồng bộ danh bạ khách hàng thực tế từ Supabase
+// Đồng bộ danh bạ khách hàng thực tế từ đơn hàng live + bổ sung liên hệ từ Supabase
 export async function syncCustomersFromServer(orders?: Order[]): Promise<Customer[]> {
   if (typeof window === 'undefined') return [];
+  const currentOrders = orders || getStoredOrders();
+  const extracted = extractCustomersFromOrders(currentOrders);
+
   try {
-    const res = await fetch('/api/customers');
+    const res = await fetch('/api/customers', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.customers) && data.customers.length > 0) {
-        saveCustomers(data.customers);
-        return data.customers;
+        // Giữ nguyên số liệu tính real-time từ orders, chỉ bổ sung ghi chú hoặc khách chưa có đơn
+        const existingKeys = new Set(
+          extracted.map((c) => {
+            const d = (c.phone || '').replace(/\D/g, '');
+            return c.phone && c.phone !== '0' && d.length >= 6
+              ? `phone:${d}`
+              : `name:${c.name.trim().toLowerCase()}`;
+          })
+        );
+
+        const merged = extracted.map((c) => {
+          const d = (c.phone || '').replace(/\D/g, '');
+          const dbMatch = data.customers.find((dbC: Customer) => {
+            const dbD = (dbC.phone || '').replace(/\D/g, '');
+            return (d.length >= 6 && dbD === d) || dbC.name.trim().toLowerCase() === c.name.trim().toLowerCase();
+          });
+          return dbMatch?.notes ? { ...c, notes: dbMatch.notes } : c;
+        });
+
+        data.customers.forEach((dbC: Customer) => {
+          const dbD = (dbC.phone || '').replace(/\D/g, '');
+          const key = dbC.phone && dbC.phone !== '0' && dbD.length >= 6
+            ? `phone:${dbD}`
+            : `name:${(dbC.name || '').trim().toLowerCase()}`;
+          if (!existingKeys.has(key) && (dbC.totalOrders || 0) > 0) {
+            merged.push(dbC);
+          }
+        });
+
+        saveCustomers(merged);
+        return merged;
       }
     }
   } catch (err) {
     console.warn('Lỗi đồng bộ khách hàng từ server:', err);
   }
-  const currentOrders = orders || getStoredOrders();
-  const extracted = extractCustomersFromOrders(currentOrders);
   saveCustomers(extracted);
   return extracted;
 }
@@ -577,7 +619,7 @@ export function saveHtxInvoicesLocal(invoices: HTXInvoice[]): void {
 export async function syncHtxInvoicesFromServer(): Promise<HTXInvoice[]> {
   if (typeof window === 'undefined') return [];
   try {
-    const res = await fetch('/api/htx-invoices');
+    const res = await fetch('/api/htx-invoices', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.invoices)) {

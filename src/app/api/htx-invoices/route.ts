@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { HTXInvoice } from '@/types';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 const SETTINGS_KEY = 'htx_invoices';
 
 function normalizeInvoices(raw: any): HTXInvoice[] {
