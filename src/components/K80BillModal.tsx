@@ -378,27 +378,25 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
 
             {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN */}
             <div style={{ 
-              margin: '4px 0 3px 0', 
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '6px'
+              margin: '3px 0', 
+              textAlign: 'center'
             }}>
               <div style={{ 
-                fontSize: '12.5px', 
+                fontSize: '12px', 
                 fontWeight: '900', 
                 textTransform: 'uppercase', 
                 color: '#064e3b',
                 lineHeight: '1.2',
-                letterSpacing: '0.3px'
+                letterSpacing: '0.2px'
               }}>
                 {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'HÓA ĐƠN BÁN HÀNG'}
               </div>
               <div style={{ 
-                fontSize: '11px', 
+                fontSize: '10.5px', 
                 fontFamily: 'monospace', 
                 fontWeight: '800', 
                 color: '#334155', 
+                marginTop: '1px',
                 lineHeight: '1.2'
               }}>
                 #{order.orderCode}

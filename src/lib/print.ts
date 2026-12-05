@@ -77,10 +77,10 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
             width: 100% !important; 
             max-width: 100% !important; 
             margin: 0 !important; 
-            padding: 0 !important;
+            padding: 1.5mm 2mm !important;
             box-shadow: none !important;
             border-radius: 0 !important;
-            font-size: 10.5px !important;
+            font-size: 10px !important;
           }
         `
       };
@@ -93,7 +93,7 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
             width: 100% !important; 
             max-width: 100% !important; 
             margin: 0 !important; 
-            padding: 0 !important;
+            padding: 2mm 3mm !important;
             box-shadow: none !important;
             border-radius: 0 !important;
           }
@@ -108,7 +108,7 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
             width: 100% !important; 
             max-width: 100% !important; 
             margin: 0 !important; 
-            padding: 1mm 2mm !important;
+            padding: 2mm 3.5mm !important;
             box-shadow: none !important;
             border-radius: 0 !important;
           }
@@ -139,7 +139,7 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
             width: 100% !important; 
             max-width: 100% !important; 
             margin: 0 !important; 
-            padding: 0 !important;
+            padding: 2mm 3mm !important;
             box-shadow: none !important;
             border-radius: 0 !important;
           }
@@ -179,12 +179,17 @@ export const printElementWithSize = (
         size: ${config.pageSize};
       }
       html, body {
+        display: block !important;
         width: 100% !important;
-        max-width: ${config.bodyWidth} !important;
+        max-width: none !important;
+        min-height: auto !important;
+        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
+        font-size: 11.5px !important;
+        line-height: 1.35 !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -404,7 +409,7 @@ export const exportElementToPdf = async (
   clone.style.maxWidth = `${targetPx}px`;
   clone.style.minWidth = `${targetPx}px`;
   clone.style.margin = '0';
-  clone.style.padding = paperSize === 'k58' ? '3px 4px' : '4px 5px';
+  clone.style.padding = paperSize === 'k58' ? '5px 8px' : '7px 10px';
   clone.style.backgroundColor = '#ffffff';
   clone.style.zIndex = '-9999';
 
