@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Order, SystemSettings } from '@/types';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
@@ -31,6 +31,7 @@ interface K80BillModalProps {
 
 const ThermalDashedLine: React.FC = () => (
   <div
+    data-thermal-divider="true"
     aria-hidden="true"
     style={{
       width: '100%',
@@ -59,11 +60,22 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
   const [isCapturing, setIsCapturing] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [selectedPaperSize, setSelectedPaperSize] = useState<PaperSize>('k80');
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [capturedImageUrl, setCapturedImageUrl] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProvisional, setIsProvisional] = useState<boolean>(true);
   const [showQrCode, setShowQrCode] = useState<boolean>(false);
+  const hasUserPickedPaperSize = useRef(false);
   const printContentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    setIsMobileDevice(mobile);
+    if (mobile && !hasUserPickedPaperSize.current) {
+      setSelectedPaperSize('label3x6');
+    }
+  }, []);
 
   if (!isOpen || !order) return null;
 
@@ -143,10 +155,14 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
       clone.style.zIndex = '-9999';
       clone.style.backgroundColor = '#ffffff';
 
-      // Loại bỏ mọi thuộc tính gây cắt text trên mobile
+      // Loại bỏ mọi thuộc tính gây cắt text trên mobile (nhưng giữ overflow:hidden cho đường gạch text)
       const allElements = clone.querySelectorAll('*');
       allElements.forEach((el) => {
         const htmlEl = el as HTMLElement;
+        if (htmlEl.dataset.thermalDivider === 'true') {
+          htmlEl.style.overflow = 'hidden';
+          return;
+        }
         htmlEl.style.overflow = 'visible';
         htmlEl.style.maxHeight = 'none';
       });
@@ -327,7 +343,10 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
             <span className="text-xs font-bold text-gray-700">Khổ in:</span>
             <select
               value={selectedPaperSize}
-              onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
+              onChange={(e) => {
+                hasUserPickedPaperSize.current = true;
+                setSelectedPaperSize(e.target.value as PaperSize);
+              }}
               className="bg-white border border-gray-300 rounded-lg px-2.5 py-1 text-xs font-bold text-gray-800 shadow-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
               title="Chọn khổ giấy in hoặc xuất PDF chuẩn kích thước"
             >
@@ -695,31 +714,38 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
         </div>
 
         {/* Thanh công cụ / Action Buttons */}
-        <div className="p-3 bg-white border-t border-gray-200 flex flex-col sm:flex-row gap-2 justify-between items-center shrink-0">
-          <div className="text-[11px] text-emerald-800 font-medium hidden md:block">
-            ✓ Đang chọn: <strong>{currentPaperConfig.name}</strong> • Hỗ trợ Cắt Smart trên điện thoại
-          </div>
-          
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-end">
-            {/* Nút Xuất PDF chuẩn khổ kích thước thật (Cực kỳ quan trọng để app 'PDF Print' Cắt Smart) */}
-            <button
-              onClick={handleExportPdf}
-              disabled={isExportingPdf}
-              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
-              title="Xuất PDF chuẩn kích thước để in qua app 'PDF Print' trên điện thoại với tính năng Cắt Smart"
-            >
-              {isExportingPdf ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang tạo PDF...</span>
-                </>
-              ) : (
-                <>
-                  <FileDown className="w-4 h-4" />
-                  <span>Xuất PDF ({currentPaperConfig.shortName})</span>
-                </>
-              )}
-            </button>
+        <div className="p-3 bg-white border-t border-gray-200 flex flex-col gap-2 shrink-0">
+          {isMobileDevice && (
+            <div className="px-2.5 py-1.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 leading-snug">
+              <strong>In máy 4Barcode (iPhone/Android):</strong> Bấm nút xanh{' '}
+              <strong>Xuất PDF</strong> → Chia sẻ sang app <strong>PDF Print</strong> (trong app chọn tắt cắt <strong>🚫</strong> hoặc Smart, Độ đậm <strong>145–155</strong>). Không bấm nút In của Safari để tránh bị co nhỏ thành khổ A4.
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2 justify-between items-center">
+            <div className="text-[11px] text-emerald-800 font-medium hidden md:block">
+              ✓ Đang chọn: <strong>{currentPaperConfig.name}</strong> • Chuẩn 1:1 cho PC &amp; 4Barcode
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-end">
+              {/* Nút Xuất PDF chuẩn khổ kích thước thật 1:1 (Tối ưu cho 4Barcode / PDF Print) */}
+              <button
+                onClick={handleExportPdf}
+                disabled={isExportingPdf}
+                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                title="Xuất PDF chuẩn kích thước 1:1 như PC để in qua app 4Barcode / PDF Print"
+              >
+                {isExportingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang tạo PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4" />
+                    <span>{isMobileDevice ? `Xuất PDF (4Barcode • ${currentPaperConfig.shortName})` : `Xuất PDF (${currentPaperConfig.shortName})`}</span>
+                  </>
+                )}
+              </button>
 
             {/* Nút Chụp ảnh & Lưu vào điện thoại */}
             <button
@@ -768,6 +794,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
             >
               Đóng
             </button>
+            </div>
           </div>
         </div>
       </div>

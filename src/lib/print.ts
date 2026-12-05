@@ -17,26 +17,28 @@ export interface PaperSizeOption {
   widthMm: number;
   heightMm?: number;
   previewWidthPx: number;
+  pdfRenderWidthPx?: number;
   description: string;
 }
 
 export const PAPER_SIZES: PaperSizeOption[] = [
   {
     id: 'k80',
-    name: 'Khổ giấy 80mm (K80 - Mặc định)',
+    name: 'Khổ giấy 80mm (K80 - PC / Cuộn)',
     shortName: 'K80 (80mm)',
     widthMm: 80,
     previewWidthPx: 380,
+    pdfRenderWidthPx: 302, // 80mm chuẩn 96dpi -> cỡ chữ 1:1 như PC
     description: 'Chuẩn máy in bill nhiệt cuộn POS-80'
   },
   {
     id: 'label3x6',
-    name: 'Khổ tem 3x6 inch (76x152mm - Cắt Smart)',
-    shortName: 'Tem 3x6"',
+    name: 'Khổ 4Barcode / Tem 3 inch (76mm - Khít bill)',
+    shortName: '3" / 4Barcode',
     widthMm: 76.2,
-    heightMm: 152.4,
     previewWidthPx: 360,
-    description: 'Chuẩn app PDF Print / Cắt Smart trên điện thoại'
+    pdfRenderWidthPx: 288, // 3 inch chuẩn 96dpi -> in 4Barcode giống PC 1:1
+    description: 'Tối ưu cho app 4Barcode / PDF Print trên điện thoại'
   },
   {
     id: 'k58',
@@ -44,15 +46,16 @@ export const PAPER_SIZES: PaperSizeOption[] = [
     shortName: 'K58 (58mm)',
     widthMm: 58,
     previewWidthPx: 300,
+    pdfRenderWidthPx: 219, // 58mm chuẩn 96dpi
     description: 'Máy in bill nhiệt mini cầm tay'
   },
   {
     id: 'label4x6',
-    name: 'Khổ tem 4x6 inch (100x150mm)',
-    shortName: 'Tem 4x6"',
+    name: 'Khổ tem 4x6 inch (100mm - Khít bill)',
+    shortName: 'Tem 4"',
     widthMm: 101.6,
-    heightMm: 152.4,
     previewWidthPx: 420,
+    pdfRenderWidthPx: 384, // 4 inch chuẩn 96dpi
     description: 'Tem vận chuyển bưu cục / A6'
   },
   {
@@ -62,6 +65,7 @@ export const PAPER_SIZES: PaperSizeOption[] = [
     widthMm: 210,
     heightMm: 297,
     previewWidthPx: 460,
+    pdfRenderWidthPx: 460,
     description: 'Máy in văn phòng thông thường'
   }
 ];
@@ -404,6 +408,47 @@ export const printK80Element = (element: HTMLElement, title: string = 'Hóa đơ
  * để app có thể nhận dạng đúng kích thước và kích hoạt tính năng "Cắt Smart" (Smart Crop)
  * mà không bị viền trắng thừa của A4.
  */
+/**
+ * Tăng độ đen và sắc nét cho canvas trước khi đưa vào máy in nhiệt 203dpi (4Barcode / Xprinter).
+ * Giảm viền chống răng cưa xám để chữ tiếng Việt và đường gạch đen đậm giống PC.
+ */
+const sharpenCanvasForThermal = (canvas: HTMLCanvasElement) => {
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imgData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+
+      // Chỉ xử lý vùng đơn sắc (chữ, đường gạch), bỏ qua ảnh màu (nếu có)
+      if (max - min < 28) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let out: number;
+        if (lum <= 145) {
+          out = 0;
+        } else if (lum >= 225) {
+          out = 255;
+        } else {
+          out = Math.round(((lum - 145) / 80) * 255);
+        }
+        data[i] = out;
+        data[i + 1] = out;
+        data[i + 2] = out;
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+  } catch {
+    // Bỏ qua an toàn nếu ảnh ngoài domain chặn getImageData
+  }
+};
+
 export const exportElementToPdf = async (
   element: HTMLElement,
   fileName: string,
@@ -414,9 +459,9 @@ export const exportElementToPdf = async (
   }
 
   const selectedConfig = PAPER_SIZES.find(p => p.id === paperSize) || PAPER_SIZES[0];
-  const targetPx = selectedConfig.previewWidthPx;
+  const targetPx = selectedConfig.pdfRenderWidthPx || selectedConfig.previewWidthPx;
 
-  // Clone element offscreen
+  // Clone element offscreen đúng tỷ lệ 96dpi của khổ giấy thật để chữ to 1:1 như PC
   const clone = element.cloneNode(true) as HTMLElement;
   clone.id = 'tayna-pdf-render-clone';
   clone.style.position = 'fixed';
@@ -426,13 +471,17 @@ export const exportElementToPdf = async (
   clone.style.maxWidth = `${targetPx}px`;
   clone.style.minWidth = `${targetPx}px`;
   clone.style.margin = '0';
-  clone.style.padding = paperSize === 'k58' ? '5px 8px' : '7px 10px';
+  clone.style.padding = paperSize === 'k58' ? '4px 6px' : '6px 9px';
   clone.style.backgroundColor = '#ffffff';
   clone.style.zIndex = '-9999';
 
   const allElements = clone.querySelectorAll('*');
   allElements.forEach((el) => {
     const htmlEl = el as HTMLElement;
+    if (htmlEl.dataset.thermalDivider === 'true') {
+      htmlEl.style.overflow = 'hidden';
+      return;
+    }
     htmlEl.style.overflow = 'visible';
     htmlEl.style.maxHeight = 'none';
   });
@@ -446,7 +495,7 @@ export const exportElementToPdf = async (
     await new Promise((resolve) => setTimeout(resolve, 80));
 
     const canvas = await html2canvas(clone, {
-      scale: 3,
+      scale: paperSize === 'a4' ? 3 : 4,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -456,6 +505,10 @@ export const exportElementToPdf = async (
     });
 
     document.body.removeChild(clone);
+
+    if (paperSize !== 'a4') {
+      sharpenCanvasForThermal(canvas);
+    }
 
     const imgData = canvas.toDataURL('image/png', 1.0);
 
@@ -468,26 +521,26 @@ export const exportElementToPdf = async (
       const y = 20;
       doc.addImage(imgData, 'PNG', x, y, printWidth, printHeight, undefined, 'FAST');
     } else if (paperSize === 'label3x6') {
-      const pdfWidth = 76.2; // 3 in
+      const pdfWidth = 76.2; // 3 inch
       const contentHeight = (canvas.height * pdfWidth) / canvas.width;
-      const pdfHeight = Math.max(152.4, contentHeight); // 6 in hoặc chiều cao thực
+      const pdfHeight = Math.max(25, contentHeight); // Khít đúng chiều cao bill để 4Barcode không thu nhỏ chữ
       doc = new jsPDF({ orientation: 'p', unit: 'mm', format: [pdfWidth, pdfHeight] });
       doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, contentHeight, undefined, 'FAST');
     } else if (paperSize === 'label4x6') {
-      const pdfWidth = 101.6; // 4 in
+      const pdfWidth = 101.6; // 4 inch
       const contentHeight = (canvas.height * pdfWidth) / canvas.width;
-      const pdfHeight = Math.max(152.4, contentHeight); // 6 in
+      const pdfHeight = Math.max(25, contentHeight);
       doc = new jsPDF({ orientation: 'p', unit: 'mm', format: [pdfWidth, pdfHeight] });
       doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, contentHeight, undefined, 'FAST');
     } else if (paperSize === 'k58') {
       const pdfWidth = 58;
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      const pdfHeight = Math.max(25, (canvas.height * pdfWidth) / canvas.width);
       doc = new jsPDF({ orientation: 'p', unit: 'mm', format: [pdfWidth, pdfHeight] });
       doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
     } else {
-      // k80 default
+      // k80 default (80mm khít chiều cao bill)
       const pdfWidth = 80;
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      const pdfHeight = Math.max(25, (canvas.height * pdfWidth) / canvas.width);
       doc = new jsPDF({ orientation: 'p', unit: 'mm', format: [pdfWidth, pdfHeight] });
       doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
     }
