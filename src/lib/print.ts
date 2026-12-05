@@ -168,6 +168,9 @@ export const printElementWithSize = (
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap">
   <style>
     @page {
       margin: 0mm;
@@ -188,6 +191,7 @@ export const printElementWithSize = (
         padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
+        font-family: 'Roboto', Tahoma, Arial, "Helvetica Neue", sans-serif !important;
         font-size: 11.5px !important;
         line-height: 1.35 !important;
         -webkit-print-color-adjust: exact !important;
@@ -209,10 +213,10 @@ export const printElementWithSize = (
       margin: 0;
       padding: 0;
       background: #f1f5f9;
-      color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 12.5px;
-      line-height: 1.5;
+      color: #000000;
+      font-family: 'Roboto', Tahoma, Arial, "Helvetica Neue", sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
     }
 
     body {
@@ -307,14 +311,27 @@ export const printElementWithSize = (
 
   <script>
     window.addEventListener('load', function() {
-      setTimeout(function() {
+      var done = false;
+      function triggerPrint() {
+        if (done) return;
+        done = true;
         try {
           window.focus();
           window.print();
         } catch(e) {
           console.error(e);
         }
-      }, 350);
+      }
+      if (document.fonts && document.fonts.ready) {
+        Promise.race([
+          document.fonts.ready,
+          new Promise(function(resolve) { setTimeout(resolve, 450); })
+        ]).then(function() {
+          setTimeout(triggerPrint, 120);
+        });
+      } else {
+        setTimeout(triggerPrint, 300);
+      }
     });
   </script>
 </body>

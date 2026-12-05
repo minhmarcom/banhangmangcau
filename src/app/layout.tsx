@@ -62,6 +62,12 @@ export default function RootLayout({
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/favicon.png" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap"
+        />
         <meta property="og:title" content="TAYNA bán hàng" />
         <meta property="og:description" content="Hệ thống Quản lý Bán hàng & Nông sản TAYNA - Mãng Cầu Bà Đen" />
         <meta property="og:image" content="https://bh.mangcaubaden.vn/thumbnail.jpg" />

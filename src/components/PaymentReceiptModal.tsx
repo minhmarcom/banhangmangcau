@@ -222,7 +222,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               minWidth: '380px', 
               padding: '12px 14px',
               boxSizing: 'border-box',
-              fontFamily: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
+              fontFamily: `'Roboto', Tahoma, Arial, "Helvetica Neue", sans-serif`,
               lineHeight: '1.4',
               color: '#0f172a'
             }}
@@ -272,10 +272,10 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               </div>
               <div style={{ 
                 fontSize: '12px', 
-                fontFamily: 'monospace', 
                 fontWeight: '800', 
                 color: '#1e293b', 
-                marginTop: '2px'
+                marginTop: '2px',
+                fontVariantNumeric: 'tabular-nums'
               }}>
                 MÃ: {receiptCode}
               </div>
@@ -300,13 +300,13 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
                 <span style={{ color: '#64748b', flexShrink: 0 }}>Số điện thoại:</span>
-                <span style={{ color: '#0f172a', fontWeight: '700', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                <span style={{ color: '#0f172a', fontWeight: '700', fontVariantNumeric: 'tabular-nums', textAlign: 'right', paddingBottom: '2px' }}>
                   {order.customer?.phone && order.customer.phone !== '0' ? order.customer.phone : '—'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
                 <span style={{ color: '#64748b', flexShrink: 0 }}>Đơn hàng liên quan:</span>
-                <span style={{ color: '#047857', fontWeight: '800', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                <span style={{ color: '#047857', fontWeight: '800', fontVariantNumeric: 'tabular-nums', textAlign: 'right', paddingBottom: '2px' }}>
                   #{order.orderCode}
                 </span>
               </div>
@@ -319,7 +319,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               {transaction.transaction_code && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', gap: '8px' }}>
                   <span style={{ color: '#64748b', flexShrink: 0 }}>Mã GD ngân hàng:</span>
-                  <span style={{ color: '#475569', fontWeight: '600', fontFamily: 'monospace', textAlign: 'right', paddingBottom: '2px' }}>
+                  <span style={{ color: '#475569', fontWeight: '600', fontVariantNumeric: 'tabular-nums', textAlign: 'right', paddingBottom: '2px' }}>
                     {transaction.transaction_code || transaction.transactionCode}
                   </span>
                 </div>
