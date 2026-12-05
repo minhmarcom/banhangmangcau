@@ -74,13 +74,14 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
         bodyWidth: '58mm',
         extraCss: `
           #receipt-wrapper { 
-            width: 48mm !important; 
-            max-width: 48mm !important; 
-            margin: 0 auto !important; 
-            padding: 1mm 0mm !important; 
+            width: 100% !important; 
+            max-width: 100% !important; 
+            margin: 0 !important; 
+            padding: 0 !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
             font-size: 10.5px !important;
           }
-          #receipt-wrapper * { font-size: 92% !important; }
         `
       };
     case 'label3x6':
@@ -89,10 +90,12 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
         bodyWidth: '76mm',
         extraCss: `
           #receipt-wrapper { 
-            width: 72mm !important; 
-            max-width: 72mm !important; 
-            margin: 0 auto !important; 
-            padding: 2mm 0mm !important; 
+            width: 100% !important; 
+            max-width: 100% !important; 
+            margin: 0 !important; 
+            padding: 0 !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
           }
         `
       };
@@ -102,10 +105,12 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
         bodyWidth: '100mm',
         extraCss: `
           #receipt-wrapper { 
-            width: 94mm !important; 
-            max-width: 94mm !important; 
-            margin: 0 auto !important; 
-            padding: 2mm 2mm !important; 
+            width: 100% !important; 
+            max-width: 100% !important; 
+            margin: 0 !important; 
+            padding: 1mm 2mm !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
           }
         `
       };
@@ -131,10 +136,12 @@ const getPrintStylesForSize = (paperSize: PaperSize) => {
         bodyWidth: '80mm',
         extraCss: `
           #receipt-wrapper { 
-            width: 72mm !important; 
-            max-width: 72mm !important; 
-            margin: 0 auto !important; 
-            padding: 1mm 0mm !important; 
+            width: 100% !important; 
+            max-width: 100% !important; 
+            margin: 0 !important; 
+            padding: 0 !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
           }
         `
       };
@@ -172,8 +179,9 @@ export const printElementWithSize = (
         size: ${config.pageSize};
       }
       html, body {
-        width: ${config.bodyWidth} !important;
-        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: ${config.bodyWidth} !important;
+        margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
@@ -396,7 +404,7 @@ export const exportElementToPdf = async (
   clone.style.maxWidth = `${targetPx}px`;
   clone.style.minWidth = `${targetPx}px`;
   clone.style.margin = '0';
-  clone.style.padding = paperSize === 'k58' ? '5px 7px' : '7px 10px';
+  clone.style.padding = paperSize === 'k58' ? '3px 4px' : '4px 5px';
   clone.style.backgroundColor = '#ffffff';
   clone.style.zIndex = '-9999';
 
