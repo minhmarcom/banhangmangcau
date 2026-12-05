@@ -220,43 +220,31 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               width: '380px', 
               maxWidth: '380px', 
               minWidth: '380px', 
-              padding: '24px 20px',
+              padding: '12px 14px',
               boxSizing: 'border-box',
               fontFamily: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
-              lineHeight: '1.6',
+              lineHeight: '1.4',
               color: '#0f172a'
             }}
           >
-            {/* 1. LOGO & HEADER */}
-            <div style={{ textAlign: 'center', paddingBottom: '12px', borderBottom: '1.5px dashed #cbd5e1' }}>
-              <img 
-                src="/avatar.png" 
-                alt="TAYNA Logo" 
-                style={{ 
-                  width: '52px', 
-                  height: '52px', 
-                  borderRadius: '50%', 
-                  margin: '0 auto 6px auto', 
-                  display: 'block',
-                  border: '2px solid #059669'
-                }} 
-              />
+            {/* 1. HEADER (KHÔNG LOGO - TIẾT KIỆM GIẤY) */}
+            <div style={{ textAlign: 'center', paddingBottom: '6px', borderBottom: '1px dashed #cbd5e1' }}>
               <h1 style={{ 
-                fontSize: '14.5px', 
+                fontSize: '14px', 
                 fontWeight: '900', 
                 color: '#064e3b', 
                 textTransform: 'uppercase',
-                margin: '0 0 2px 0',
-                lineHeight: '1.5'
+                margin: '0',
+                lineHeight: '1.3'
               }}>
                 {settings.brandName || 'TAYNA – MÃNG CẦU BÀ ĐEN'}
               </h1>
               <p style={{ 
-                fontSize: '11px', 
+                fontSize: '10.5px', 
                 color: '#047857', 
                 fontWeight: '600', 
                 margin: '0',
-                lineHeight: '1.4'
+                lineHeight: '1.3'
               }}>
                 {settings.brandTagline && !settings.brandTagline.includes('chân núi') && !settings.brandTagline.includes('Bà Đen')
                   ? settings.brandTagline 

@@ -117,7 +117,7 @@ export const K80BillModal: React.FC<K80BillModalProps> = ({
       clone.style.maxWidth = '380px';
       clone.style.minWidth = '380px';
       clone.style.margin = '0';
-      clone.style.padding = '14px 16px';
+      clone.style.padding = '8px 12px';
       clone.style.boxShadow = 'none';
       clone.style.transform = 'none';
       clone.style.zIndex = '-9999';
@@ -343,44 +343,32 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
             style={{ 
               width: `${currentPaperConfig.previewWidthPx}px`, 
               maxWidth: '100%', 
-              padding: selectedPaperSize === 'k58' ? '10px 12px' : '14px 16px',
+              padding: selectedPaperSize === 'k58' ? '6px 8px' : '8px 12px',
               boxSizing: 'border-box',
               fontFamily: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              lineHeight: '1.45',
+              lineHeight: '1.3',
               color: '#0f172a'
             }}
           >
-            {/* 1. LOGO & THƯƠNG HIỆU (GỌN GÀNG, TIẾT KIỆM GIẤY) */}
-            <div style={{ textAlign: 'center', paddingBottom: '8px', borderBottom: '1px dashed #cbd5e1' }}>
-              <img 
-                src="/avatar.png" 
-                alt="TAYNA Logo" 
-                style={{ 
-                  width: '38px', 
-                  height: '38px', 
-                  borderRadius: '50%', 
-                  margin: '0 auto 4px auto', 
-                  display: 'block',
-                  border: '1.5px solid #059669',
-                }} 
-              />
+            {/* 1. THƯƠNG HIỆU & TIÊU ĐỀ HÓA ĐƠN (KHÔNG LOGO - SIÊU GỌN TIẾT KIỆM GIẤY) */}
+            <div style={{ textAlign: 'center', paddingBottom: '4px', borderBottom: '1px dashed #cbd5e1' }}>
               <h1 style={{ 
-                fontSize: '14px', 
+                fontSize: '13px', 
                 fontWeight: '900', 
                 color: '#064e3b', 
                 textTransform: 'uppercase', 
-                margin: '0 0 2px 0',
-                lineHeight: '1.3',
-                letterSpacing: '0.3px'
+                margin: '0',
+                lineHeight: '1.25',
+                letterSpacing: '0.2px'
               }}>
                 {settings.brandName || 'TAYNA – MÃNG CẦU BÀ ĐEN'}
               </h1>
               <p style={{ 
-                fontSize: '10.5px', 
+                fontSize: '9.5px', 
                 color: '#047857', 
                 fontWeight: '600', 
-                margin: '0',
-                lineHeight: '1.3'
+                margin: '1px 0 0 0',
+                lineHeight: '1.2'
               }}>
                 {settings.brandTagline && !settings.brandTagline.includes('chân núi') && !settings.brandTagline.includes('Bà Đen')
                   ? settings.brandTagline 
@@ -388,50 +376,51 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               </p>
             </div>
 
-            {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN (KHÔNG DÙNG SHAPE - TEXT THUẦN CHUẨN IN NHIỆT) */}
+            {/* 2. TIÊU ĐỀ HÓA ĐƠN & MÃ ĐƠN */}
             <div style={{ 
-              margin: '6px 0 4px 0', 
-              padding: '2px 0', 
-              textAlign: 'center'
+              margin: '4px 0 3px 0', 
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '6px'
             }}>
               <div style={{ 
-                fontSize: '14px', 
+                fontSize: '12.5px', 
                 fontWeight: '900', 
                 textTransform: 'uppercase', 
                 color: '#064e3b',
-                lineHeight: '1.3',
-                letterSpacing: '0.5px'
+                lineHeight: '1.2',
+                letterSpacing: '0.3px'
               }}>
                 {isProvisional ? 'HÓA ĐƠN TẠM TÍNH' : 'HÓA ĐƠN BÁN HÀNG'}
               </div>
               <div style={{ 
-                fontSize: '11.5px', 
+                fontSize: '11px', 
                 fontFamily: 'monospace', 
                 fontWeight: '800', 
                 color: '#334155', 
-                marginTop: '1px',
-                lineHeight: '1.3'
+                lineHeight: '1.2'
               }}>
                 #{order.orderCode}
               </div>
             </div>
 
-            {/* 3. THÔNG TIN KHÁCH HÀNG & NGÀY GIAO (GỌN GÀNG, TIẾT KIỆM GIẤY) */}
+            {/* 3. THÔNG TIN KHÁCH HÀNG & NGÀY GIAO (ĐÃ BỎ NGÀY ĐẶT ĐỂ TIẾT KIỆM GIẤY) */}
             <div style={{ 
-              padding: '5px 0', 
+              padding: '3px 0', 
               borderTop: '1px solid #e2e8f0', 
               borderBottom: '1px solid #e2e8f0',
-              fontSize: '11px',
-              lineHeight: '1.4'
+              fontSize: '10.5px',
+              lineHeight: '1.3'
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1.5px 0', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1px 0', gap: '6px' }}>
                 <span style={{ color: '#64748b', flexShrink: 0 }}>Khách hàng:</span>
                 <span style={{ color: '#0f172a', fontWeight: '800', textAlign: 'right', wordBreak: 'break-word' }}>
                   {order.customer?.name || 'Khách lẻ'}
                 </span>
               </div>
               {order.customer?.phone && order.customer.phone !== '0' && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5px 0', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1px 0', gap: '6px' }}>
                   <span style={{ color: '#64748b', flexShrink: 0 }}>Điện thoại:</span>
                   <span style={{ color: '#0f172a', fontWeight: '700', fontFamily: 'monospace', textAlign: 'right' }}>
                     {order.customer.phone}
@@ -439,21 +428,15 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                 </div>
               )}
               {order.customer?.address && order.customer.address !== '0' && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1.5px 0', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '1px 0', gap: '6px' }}>
                   <span style={{ color: '#64748b', flexShrink: 0 }}>Địa chỉ:</span>
                   <span style={{ color: '#0f172a', fontWeight: '600', textAlign: 'right', wordBreak: 'break-word' }}>
                     {order.customer.address}
                   </span>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5px 0', gap: '8px' }}>
-                <span style={{ color: '#64748b', flexShrink: 0 }}>Ngày đặt:</span>
-                <span style={{ color: '#334155', fontWeight: '600', textAlign: 'right' }}>
-                  {formatDate(order.createdAt)}
-                </span>
-              </div>
               {order.expectedDeliveryDate && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5px 0', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1px 0', gap: '6px' }}>
                   <span style={{ color: '#047857', fontWeight: '700', flexShrink: 0 }}>Ngày giao:</span>
                   <span style={{ color: '#047857', fontWeight: '800', textAlign: 'right' }}>
                     {formatDate(order.expectedDeliveryDate)}
@@ -462,18 +445,18 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               )}
             </div>
 
-            {/* 4. DANH SÁCH CHI TIẾT SẢN PHẨM (TIẾT KIỆM GIẤY) */}
-            <div style={{ padding: '5px 0' }}>
+            {/* 4. DANH SÁCH CHI TIẾT SẢN PHẨM (GỌN 2 DÒNG/MÓN - TIẾT KIỆM GIẤY) */}
+            <div style={{ padding: '4px 0 2px 0' }}>
               <div style={{ 
                 display: 'flex', 
                 justifyContent: 'space-between', 
                 alignItems: 'center',
-                paddingBottom: '3px', 
+                paddingBottom: '2px', 
                 borderBottom: '1.5px solid #0f172a',
-                fontSize: '10px',
+                fontSize: '9.5px',
                 fontWeight: '800',
                 color: '#334155',
-                letterSpacing: '0.3px',
+                letterSpacing: '0.2px',
                 textTransform: 'uppercase'
               }}>
                 <span>Sản phẩm / Quy cách</span>
@@ -485,24 +468,22 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                   <div 
                     key={item.id || index} 
                     style={{ 
-                      padding: '5px 0', 
+                      padding: '3px 0', 
                       borderBottom: '1px dashed #e2e8f0',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'flex-start',
-                      gap: '8px'
+                      gap: '6px'
                     }}
                   >
-                    <div style={{ flex: 1, paddingRight: '8px' }}>
-                      <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '11.5px', lineHeight: '1.35' }}>
+                    <div style={{ flex: 1, paddingRight: '4px' }}>
+                      <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '11px', lineHeight: '1.25' }}>
                         {item.productName}
+                        {item.packageSpec && (
+                          <span style={{ fontWeight: '500', color: '#64748b', fontSize: '9.5px' }}> ({item.packageSpec})</span>
+                        )}
                       </div>
-                      {item.packageSpec && (
-                        <div style={{ fontSize: '10px', color: '#64748b', fontStyle: 'italic', lineHeight: '1.3' }}>
-                          {item.packageSpec}
-                        </div>
-                      )}
-                      <div style={{ fontSize: '10.5px', color: '#475569', fontWeight: '600', lineHeight: '1.3', marginTop: '1px' }}>
+                      <div style={{ fontSize: '10px', color: '#475569', fontWeight: '600', lineHeight: '1.25', marginTop: '1px' }}>
                         {item.productType === 'gift_box' ? (
                           <>SL: <strong style={{ color: '#064e3b' }}>{item.quantity} hộp</strong> × {formatCurrency(item.unitPrice)}/hộp</>
                         ) : item.productType === 'other' ? (
@@ -513,7 +494,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontWeight: '900', color: '#0f172a', fontSize: '12.5px', lineHeight: '1.35', fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontWeight: '900', color: '#0f172a', fontSize: '11.5px', lineHeight: '1.25', fontVariantNumeric: 'tabular-nums' }}>
                         {formatCurrency(item.totalPrice)}
                       </div>
                     </div>
@@ -522,23 +503,25 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               </div>
             </div>
 
-            {/* 5. TỔNG KẾT TÀI CHÍNH (TIẾT KIỆM GIẤY) */}
+            {/* 5. TỔNG KẾT TÀI CHÍNH (TINH GỌN) */}
             <div style={{ 
-              padding: '6px 0', 
-              borderTop: '1.5px dashed #cbd5e1', 
-              fontSize: '11.5px',
-              lineHeight: '1.5'
+              padding: '4px 0', 
+              borderTop: '1px dashed #cbd5e1', 
+              fontSize: '11px',
+              lineHeight: '1.35'
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                <span style={{ color: '#475569' }}>Tổng tiền hàng:</span>
-                <span style={{ fontWeight: '700', color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
-                  {formatCurrency(order.totalItemAmount)}
-                </span>
-              </div>
+              {(((order.discountAmount || 0) > 0) || (order.shipping?.hasShipping && order.shipping?.payer === 'customer' && (order.shipping?.customerShippingFee || 0) > 0)) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0' }}>
+                  <span style={{ color: '#475569' }}>Tiền hàng:</span>
+                  <span style={{ fontWeight: '700', color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                    {formatCurrency(order.totalItemAmount)}
+                  </span>
+                </div>
+              )}
               {((order.discountAmount || 0) > 0) && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0' }}>
                   <span style={{ color: '#b91c1c' }}>
-                    - Giảm giá / Chiết khấu {order.discountNote ? `(${order.discountNote})` : ''}:
+                    - Giảm giá {order.discountNote ? `(${order.discountNote})` : ''}:
                   </span>
                   <span style={{ fontWeight: '700', color: '#b91c1c', fontVariantNumeric: 'tabular-nums' }}>
                     -{formatCurrency(order.discountAmount)}
@@ -546,7 +529,7 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                 </div>
               )}
               {order.shipping?.hasShipping && order.shipping?.payer === 'customer' && (order.shipping?.customerShippingFee || 0) > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0' }}>
                   <span style={{ color: '#475569' }}>+ Phí vận chuyển:</span>
                   <span style={{ fontWeight: '700', color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                     +{formatCurrency(order.shipping.customerShippingFee)}
@@ -557,21 +540,19 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               <div style={{ 
                 display: 'flex', 
                 justifyContent: 'space-between', 
-                padding: '4px 0', 
-                borderTop: '1px solid #e2e8f0', 
-                marginTop: '4px',
-                fontSize: '13px',
+                padding: '3px 0', 
+                fontSize: '12.5px',
                 fontWeight: '900',
                 color: '#064e3b'
               }}>
                 <span>TỔNG CỘNG:</span>
-                <span style={{ fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: '13.5px', fontVariantNumeric: 'tabular-nums' }}>
                   {formatCurrency(order.totalPayableByCustomer)}
                 </span>
               </div>
 
               {totalPaid > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0' }}>
                   <span style={{ color: '#047857' }}>- Đã thanh toán:</span>
                   <span style={{ fontWeight: '700', color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
                     -{formatCurrency(totalPaid)}
@@ -579,15 +560,15 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
                 </div>
               )}
 
-              {/* CÒN PHẢI THANH TOÁN (CHỈ HIỆN KHI CHƯA TRẢ ĐỦ - KHÔNG HIỆN ĐÃ THANH TOÁN ĐỦ ĐỂ TIẾT KIỆM GIẤY) */}
+              {/* CÒN PHẢI THANH TOÁN (CHỈ HIỆN KHI CHƯA TRẢ ĐỦ) */}
               {!isFullyPaid && remainingDue > 0 && (
                 <div style={{ 
                   display: 'flex', 
                   justifyContent: 'space-between', 
-                  padding: '3px 0', 
+                  padding: '2px 0 0 0', 
                   borderTop: '1px dashed #cbd5e1', 
-                  marginTop: '4px',
-                  fontSize: '12px',
+                  marginTop: '2px',
+                  fontSize: '11.5px',
                   fontWeight: '900',
                   color: '#b91c1c'
                 }}>
@@ -599,114 +580,87 @@ ${order.notes ? `Ghi chú: ${order.notes}\n` : ''}TAYNA xin chân thành cảm �
               )}
             </div>
 
-            {/* 6. THÔNG TIN CHUYỂN KHOẢN (CHỈ HIỆN KHI KHÁCH CÒN NỢ TIỀN - KHÔNG DÙNG SHAPE) */}
+            {/* 6. THÔNG TIN CHUYỂN KHOẢN (CHỈ HIỆN KHI KHÁCH CÒN NỢ TIỀN) */}
             {!isFullyPaid && remainingDue > 0 && (
               <div style={{ 
-                margin: '6px 0', 
-                padding: '6px 0', 
+                margin: '3px 0', 
+                padding: '4px 0', 
                 borderTop: '1px dashed #cbd5e1', 
                 borderBottom: '1px dashed #cbd5e1',
-                fontSize: '11px',
-                lineHeight: '1.45'
+                fontSize: '10.5px',
+                lineHeight: '1.3'
               }}>
                 <div style={{ 
                   display: 'flex', 
                   justifyContent: 'space-between', 
                   alignItems: 'center',
-                  paddingBottom: '3px',
-                  borderBottom: '1px solid #e2e8f0',
-                  marginBottom: '4px'
+                  paddingBottom: '2px',
+                  marginBottom: '2px'
                 }}>
-                  <span style={{ fontWeight: '800', color: '#0f172a', fontSize: '10.5px', textTransform: 'uppercase' }}>
-                    💳 Chuyển Khoản Thanh Toán
+                  <span style={{ fontWeight: '800', color: '#0f172a', fontSize: '10px', textTransform: 'uppercase' }}>
+                    Chuyển Khoản ({settings.bankName?.includes('MB') ? 'MBBANK' : settings.bankName || 'MBBANK'})
                   </span>
-                  <span style={{ fontWeight: '900', color: '#047857', fontSize: '11px' }}>
-                    {settings.bankName?.includes('MB') ? 'MBBANK' : settings.bankName || 'MBBANK'}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1.5px 0', gap: '8px' }}>
-                  <span style={{ color: '#64748b' }}>Số tài khoản:</span>
-                  <span style={{ fontWeight: '900', fontFamily: 'monospace', fontSize: '12.5px', color: '#064e3b' }}>
+                  <span style={{ fontWeight: '900', fontFamily: 'monospace', fontSize: '11.5px', color: '#064e3b' }}>
                     {settings.bankAccountNumber || '90907215521'}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1.5px 0', gap: '8px' }}>
-                  <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
-                  <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '11px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0', gap: '6px' }}>
+                  <span style={{ color: '#64748b' }}>Chủ TK:</span>
+                  <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '10.5px' }}>
                     {settings.bankAccountName || 'HO KINH DOANH TAYNA'}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1.5px 0', gap: '8px' }}>
-                  <span style={{ color: '#64748b' }}>Số tiền cần chuyển:</span>
-                  <span style={{ fontWeight: '900', color: '#b91c1c', fontSize: '12.5px' }}>
-                    {formatCurrency(remainingDue)}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0', gap: '8px' }}>
-                  <span style={{ color: '#64748b' }}>Nội dung CK:</span>
-                  <span style={{ 
-                    fontFamily: 'monospace', 
-                    fontWeight: '800', 
-                    fontSize: '11px', 
-                    color: '#0f172a'
-                  }}>
-                    {transferMemo}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1px 0', gap: '6px' }}>
+                  <span style={{ color: '#64748b' }}>Số tiền / ND CK:</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: '800', fontSize: '10.5px', color: '#b91c1c' }}>
+                    {formatCurrency(remainingDue)} • {transferMemo}
                   </span>
                 </div>
 
                 {/* Tùy chọn QR VietQR khi bật toggle */}
                 {showQrCode && (
-                  <div style={{ textAlign: 'center', marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1' }}>
+                  <div style={{ textAlign: 'center', marginTop: '4px', paddingTop: '4px', borderTop: '1px dashed #cbd5e1' }}>
                     <img
                       src={`https://img.vietqr.io/image/MB-${settings.bankAccountNumber || '90907215521'}-compact2.png?amount=${paymentAmount}&addInfo=${encodeURIComponent(transferMemo)}&accountName=${encodeURIComponent(settings.bankAccountName || 'HO KINH DOANH TAYNA')}`}
                       alt="VietQR MBBank"
                       crossOrigin="anonymous"
                       style={{ 
-                        width: '140px', 
-                        height: '140px', 
+                        width: '124px', 
+                        height: '124px', 
                         margin: '0 auto', 
                         display: 'block', 
                         border: '1px solid #e2e8f0',
                         backgroundColor: '#ffffff'
                       }}
                     />
-                    <div style={{ fontSize: '9.5px', color: '#475569', marginTop: '4px', fontWeight: '600' }}>
-                      Quét mã QR để chuyển khoản nhanh
-                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* 7. GHI CHÚ NẾU CÓ (KHÔNG DÙNG SHAPE) */}
+            {/* 7. GHI CHÚ NẾU CÓ */}
             {order.notes && (
               <div style={{ 
-                margin: '4px 0', 
-                padding: '2px 0', 
-                fontSize: '10px',
+                margin: '2px 0', 
+                fontSize: '9.5px',
                 color: '#475569',
                 fontStyle: 'italic',
-                lineHeight: '1.3'
+                lineHeight: '1.25'
               }}>
                 <strong>* Ghi chú: </strong>
                 <span>{order.notes}</span>
               </div>
             )}
 
-            {/* 8. LỜI CẢM ƠN & CHÂN TRANG (SIÊU TIẾT KIỆM GIẤY) */}
-            <div style={{ textAlign: 'center', paddingTop: '6px', borderTop: '1px dashed #e2e8f0', marginTop: '6px', lineHeight: '1.35' }}>
-              <p style={{ fontSize: '10.5px', fontWeight: '800', color: '#064e3b', margin: '0 0 2px 0' }}>
-                TAYNA XIN CHÂN THÀNH CẢM ƠN!
+            {/* 8. LỜI CẢM ƠN & CHÂN TRANG (GỌN 2 DÒNG) */}
+            <div style={{ textAlign: 'center', paddingTop: '4px', borderTop: '1px dashed #e2e8f0', marginTop: '4px', lineHeight: '1.25' }}>
+              <p style={{ fontSize: '10px', fontWeight: '800', color: '#064e3b', margin: '0' }}>
+                TAYNA XIN CẢM ƠN QUÝ KHÁCH!
               </p>
-              <p style={{ fontSize: '9.5px', color: '#64748b', fontStyle: 'italic', margin: '0 0 3px 0' }}>
-                Kính chúc Quý khách ngon miệng!
-              </p>
-              <div style={{ fontSize: '9px', color: '#94a3b8', fontFamily: 'monospace' }}>
-                Xuất hóa đơn: {formatDateTime(new Date().toISOString())}
+              <div style={{ fontSize: '8.5px', color: '#94a3b8', fontFamily: 'monospace', marginTop: '1px' }}>
+                In lúc: {formatDateTime(new Date().toISOString())}
               </div>
             </div>
           </div>

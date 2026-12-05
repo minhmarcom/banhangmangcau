@@ -262,8 +262,8 @@ export const printElementWithSize = (
       width: ${paperSize === 'a4' ? '130mm' : config.bodyWidth};
       max-width: 100%;
       background: #ffffff;
-      margin: 8px auto;
-      padding: 2mm 2mm 4mm 2mm;
+      margin: 4px auto;
+      padding: 1mm 2mm 2mm 2mm;
       box-shadow: 0 4px 16px rgba(0,0,0,0.08);
       border-radius: 4px;
     }
@@ -396,7 +396,7 @@ export const exportElementToPdf = async (
   clone.style.maxWidth = `${targetPx}px`;
   clone.style.minWidth = `${targetPx}px`;
   clone.style.margin = '0';
-  clone.style.padding = paperSize === 'k58' ? '8px 10px' : '12px 14px';
+  clone.style.padding = paperSize === 'k58' ? '5px 7px' : '7px 10px';
   clone.style.backgroundColor = '#ffffff';
   clone.style.zIndex = '-9999';
 
