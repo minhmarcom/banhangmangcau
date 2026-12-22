@@ -318,10 +318,12 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setShowCustomerSuggestions(false);
   };
 
+  const DRAFT_KEY = 'tayna_active_order_draft_v1';
   const pricingTiersRef = useRef<PricingTier[]>(pricingTiers);
   const initialCustomerRef = useRef<Customer | null | undefined>(initialCustomer);
   const wasOpenRef = useRef<boolean>(false);
   const lastEditingOrderIdRef = useRef<string | null>(null);
+  const isDraftReadyRef = useRef<boolean>(false);
 
   useEffect(() => {
     pricingTiersRef.current = pricingTiers;
@@ -330,6 +332,14 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   useEffect(() => {
     initialCustomerRef.current = initialCustomer;
   }, [initialCustomer]);
+
+  const clearSavedDraft = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {}
+    }
+  }, []);
 
   // =========================================================================
   // KHỞI TẠO FORM SẠCH KHI MỞ MODAL TẠO ĐƠN MỚI (KHÔNG TỰ XOÁ KHI ĐANG NHẬP)
@@ -404,6 +414,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     if (!isOpen) {
       wasOpenRef.current = false;
       lastEditingOrderIdRef.current = null;
+      isDraftReadyRef.current = false;
       return;
     }
 
@@ -420,6 +431,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     lastEditingOrderIdRef.current = currentOrderId;
 
     if (editingOrder) {
+      isDraftReadyRef.current = false;
       setOrderCode(editingOrder.orderCode);
       setCreatedAt(editingOrder.createdAt);
       setExpectedDeliveryDate(editingOrder.expectedDeliveryDate);
@@ -460,9 +472,93 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       setDepositAmount(editingOrder.totalDeposit || 0);
       setCurrentStep(1);
     } else {
-      resetCleanNewOrder();
+      // Khôi phục bản nháp đang điền dở nếu không phải tạo nhanh từ khách hàng cụ thể
+      let restored = false;
+      if (!initialCustomerRef.current && typeof window !== 'undefined') {
+        try {
+          const rawDraft = localStorage.getItem(DRAFT_KEY);
+          if (rawDraft) {
+            const d = JSON.parse(rawDraft);
+            const hasContent = Boolean(
+              d?.customerName ||
+              d?.customerPhone ||
+              d?.customerAddress ||
+              d?.notes ||
+              (Array.isArray(d?.items) && d.items.length > 0 && (d.items.length > 1 || d.customerName || d.customerPhone))
+            );
+            if (hasContent) {
+              if (d.orderCode) setOrderCode(d.orderCode);
+              if (d.createdAt) setCreatedAt(d.createdAt);
+              if (d.expectedDeliveryDate) setExpectedDeliveryDate(d.expectedDeliveryDate);
+              if (d.status) setStatus(d.status);
+              setNotes(d.notes || '');
+              setCustomerName(d.customerName || '');
+              setCustomerPhone(d.customerPhone || '');
+              setCustomerAddress(d.customerAddress || '');
+              if (Array.isArray(d.items) && d.items.length > 0) setItems(d.items);
+              if (d.shipping) setShipping(d.shipping);
+              setDiscountAmount(Number(d.discountAmount) || 0);
+              setDiscountNote(d.discountNote || '');
+              setDepositAmount(Number(d.depositAmount) || 0);
+              if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
+              if (d.currentStep) setCurrentStep(d.currentStep);
+              restored = true;
+            }
+          }
+        } catch {}
+      }
+      if (!restored) {
+        resetCleanNewOrder();
+      }
+      isDraftReadyRef.current = true;
     }
   }, [isOpen, editingOrder, resetCleanNewOrder]);
+
+  // Tự động lưu nháp đơn hàng mới khi đang nhập (chống mất thông tin nếu chuyển app / tải lại trang)
+  useEffect(() => {
+    if (!isOpen || editingOrder || !isDraftReadyRef.current || typeof window === 'undefined') {
+      return;
+    }
+    try {
+      const payload = {
+        orderCode,
+        createdAt,
+        expectedDeliveryDate,
+        status,
+        notes,
+        customerName,
+        customerPhone,
+        customerAddress,
+        items,
+        shipping,
+        discountAmount,
+        discountNote,
+        depositAmount,
+        paymentMethod,
+        currentStep,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+    } catch {}
+  }, [
+    isOpen,
+    editingOrder,
+    orderCode,
+    createdAt,
+    expectedDeliveryDate,
+    status,
+    notes,
+    customerName,
+    customerPhone,
+    customerAddress,
+    items,
+    shipping,
+    discountAmount,
+    discountNote,
+    depositAmount,
+    paymentMethod,
+    currentStep,
+  ]);
 
   // Tính toán tài chính thời gian thực (vận chuyển tính riêng, không tính vào doanh số & công nợ)
   const totalItemAmount = items.reduce((s, i) => s + (i.totalPrice || 0), 0);
@@ -782,6 +878,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       finalOrder.id
     );
 
+    clearSavedDraft();
     resetCleanNewOrder();
     onClose();
   };
@@ -824,7 +921,21 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={onClose} className="p-1 rounded-full hover:bg-white/20 transition-colors">
+            {!editingOrder && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearSavedDraft();
+                  resetCleanNewOrder();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-emerald-100 flex items-center gap-1 transition-colors"
+                title="Xóa nháp hiện tại để nhập đơn trống mới"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Đơn mới trống</span>
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="p-1 rounded-full hover:bg-white/20 transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -878,7 +989,16 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(e) => {
+            // Ngăn phím Enter / Done trên bàn phím nộp nhầm form khi đang nhập liệu
+            if (e.key === 'Enter' && (e.target as HTMLElement)?.tagName === 'INPUT') {
+              e.preventDefault();
+            }
+          }}
+          className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4"
+        >
           
           {/* ========================================================= */}
           {/* BƯỚC 1: THÔNG TIN KHÁCH HÀNG & TÌM KIẾM KHÁCH CŨ           */}
