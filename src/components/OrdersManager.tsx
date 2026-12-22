@@ -189,8 +189,8 @@ export const OrdersManager: React.FC<OrdersManagerProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-bold text-emerald-800">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Real-time • Mới nhất lên đầu
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Mới nhất lên đầu
             </span>
             {lastSyncedAt && (
               <span className="text-slate-400">

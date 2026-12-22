@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Order, OrderItem, ShippingInfo, OrderStatus, PricingTier, Customer, PaymentTransaction } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { recalculateOrder, getStoredCustomers, logActivity } from '@/lib/storage';
@@ -318,19 +318,23 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setShowCustomerSuggestions(false);
   };
 
+  const pricingTiersRef = useRef<PricingTier[]>(pricingTiers);
+  const initialCustomerRef = useRef<Customer | null | undefined>(initialCustomer);
+  const wasOpenRef = useRef<boolean>(false);
+  const lastEditingOrderIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    pricingTiersRef.current = pricingTiers;
+  }, [pricingTiers]);
+
+  useEffect(() => {
+    initialCustomerRef.current = initialCustomer;
+  }, [initialCustomer]);
+
   // =========================================================================
-  // RESET SẠCH FORM CHO ĐƠN HÀNG MỚI (XOÁ CACHE 100%)
+  // KHỞI TẠO FORM SẠCH KHI MỞ MODAL TẠO ĐƠN MỚI (KHÔNG TỰ XOÁ KHI ĐANG NHẬP)
   // =========================================================================
   const resetCleanNewOrder = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem('tayna_order_draft');
-        localStorage.removeItem('tayna_order_cache');
-      } catch (e) {
-        console.warn('Cache clear error', e);
-      }
-    }
-
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -344,13 +348,15 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setStatus('pending');
     setNotes('');
 
-    setCustomerName(initialCustomer?.name || '');
-    setCustomerPhone(initialCustomer?.phone || '');
-    setCustomerAddress(initialCustomer?.address || '');
+    const initCust = initialCustomerRef.current;
+    setCustomerName(initCust?.name || '');
+    setCustomerPhone(initCust?.phone || '');
+    setCustomerAddress(initCust?.address || '');
     setCustomerSearchQuery('');
 
-    const defaultTier = pricingTiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('15kg'))
-      || pricingTiers?.find(t => t.productType === 'loai_1');
+    const tiers = pricingTiersRef.current;
+    const defaultTier = tiers?.find(t => t.productType === 'loai_1' && t.packageSpec.includes('15kg'))
+      || tiers?.find(t => t.productType === 'loai_1');
     const defaultCost = defaultTier?.defaultCostPrice ?? 60000;
     const defaultPrice = defaultTier?.price ?? 100000;
 
@@ -392,10 +398,26 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setCustomItemCost('0');
     setCustomItemWeightKg('0');
     setCurrentStep(1);
-  }, [initialCustomer, pricingTiers]);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      lastEditingOrderIdRef.current = null;
+      return;
+    }
+
+    const currentOrderId = editingOrder ? editingOrder.id : null;
+    const justOpened = !wasOpenRef.current;
+    const switchedOrder = currentOrderId !== lastEditingOrderIdRef.current;
+
+    // Tuyệt đối không reset form khi modal đang mở và người dùng đang điền dở
+    if (!justOpened && !switchedOrder) {
+      return;
+    }
+
+    wasOpenRef.current = true;
+    lastEditingOrderIdRef.current = currentOrderId;
 
     if (editingOrder) {
       setOrderCode(editingOrder.orderCode);

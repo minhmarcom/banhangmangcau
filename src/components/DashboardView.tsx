@@ -292,8 +292,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Tổng Quan Vận Hành
               </h1>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Real-time
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Dữ liệu đồng bộ
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5 flex flex-wrap items-center gap-1.5">

@@ -77,8 +77,8 @@ export const CustomersManager: React.FC<CustomersManagerProps> = ({
                 <Users className="w-5 h-5 text-emerald-700" /> Quản Lý Khách Hàng
               </h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Real-time
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Đồng bộ
               </span>
             </div>
             <p className="text-[11px] text-gray-500 mt-0.5">

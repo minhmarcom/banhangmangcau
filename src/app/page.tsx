@@ -46,7 +46,6 @@ import {
   saveHtxInvoicesLocal,
   syncHtxInvoicesFromServer
 } from '@/lib/storage';
-import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
 
 import { Navbar } from '@/components/Navbar';
@@ -181,8 +180,12 @@ export default function Home() {
       const newPath = tabToPath[newTab] || '/';
       window.history.pushState({ tab: newTab }, '', newPath);
     }
-    // Luôn lấy số liệu mới nhất khi chuyển sang Tổng quan, Đơn hàng, Khách hàng hoặc Báo cáo
-    if (['dashboard', 'orders', 'customers', 'reports'].includes(newTab)) {
+    // Chỉ làm mới dữ liệu khi chuyển tab và không có form tạo/sửa đơn đang mở
+    if (
+      !isCreateOrderOpen &&
+      !editingOrder &&
+      ['dashboard', 'orders', 'customers', 'reports'].includes(newTab)
+    ) {
       refreshAllLiveData(false);
     }
   };
@@ -260,91 +263,8 @@ export default function Home() {
       window.addEventListener('popstate', handlePopState);
     }
 
-    // Đồng bộ tức thời với máy chủ đám mây để Mobile và PC luôn khớp chính xác dữ liệu
+    // Chỉ tải dữ liệu mới nhất 1 lần khi mở/đăng nhập app (tắt auto-sync nền & real-time để không mất dữ liệu đang nhập đơn)
     refreshAllLiveData(false);
-
-    // Tự động làm mới khi quay lại tab trình duyệt / mở lại app trên điện thoại
-    const handleVisibilityOrFocus = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        refreshAllLiveData(false);
-      }
-    };
-    if (typeof window !== 'undefined') {
-      window.addEventListener('focus', handleVisibilityOrFocus);
-      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-    }
-
-    // Đồng bộ định kỳ nhẹ mỗi 30 giây khi đang mở màn hình
-    const pollInterval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        refreshAllLiveData(false);
-      }
-    }, 30000);
-
-    // Lắng nghe thay đổi dữ liệu thời gian thực (Supabase Realtime toàn hệ thống)
-    let channel: any = null;
-    try {
-      if (supabase) {
-        channel = supabase
-          .channel('realtime:all_sync')
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'orders' },
-            () => {
-              syncOrdersFromServer().then((synced) => {
-                setOrders(synced);
-                setCustomers(extractCustomersFromOrders(synced));
-                setLastSyncedAt(new Date().toISOString());
-              }).catch(() => {});
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'payment_transactions' },
-            () => {
-              syncOrdersFromServer().then((synced) => {
-                setOrders(synced);
-                setCustomers(extractCustomersFromOrders(synced));
-                setLastSyncedAt(new Date().toISOString());
-              }).catch(() => {});
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'customers' },
-            () => {
-              syncOrdersFromServer().then((synced) => {
-                syncCustomersFromServer(synced).then((c) => setCustomers(c)).catch(() => {});
-              }).catch(() => {});
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'system_settings' },
-            () => {
-              syncSettingsFromServer().then((syncedSettings) => {
-                setSettings(syncedSettings);
-              }).catch(() => {});
-              syncHtxInvoicesFromServer().then((syncedInvoices) => {
-                setHtxInvoices(syncedInvoices);
-                setLastSyncedAt(new Date().toISOString());
-              }).catch(() => {});
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'pricing_tiers' },
-            () => {
-              syncPricingTiersFromServer().then((syncedTiers) => {
-                setPricingTiers(syncedTiers);
-              }).catch(() => {});
-            }
-          )
-          .subscribe();
-      }
-    } catch (realtimeErr) {
-      console.warn('Realtime subscription skipped:', realtimeErr);
-    }
 
     // Kiểm tra phiên đăng nhập đã lưu
     if (typeof window !== 'undefined') {
@@ -369,19 +289,6 @@ export default function Home() {
         setIsAuthenticated(true);
       }
     }
-
-    return () => {
-      clearInterval(pollInterval);
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('focus', handleVisibilityOrFocus);
-        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      }
-      if (channel && supabase) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {}
-      }
-    };
   }, [refreshAllLiveData]);
 
   const handleLoginSuccess = (session: {
